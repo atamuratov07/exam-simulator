@@ -1,0 +1,147 @@
+# Conventions
+
+How the code is organised and the rules it follows. The test format, answer kinds and topics are in [CONTENT.md](CONTENT.md), deployment and Telegram setup in [DEPLOY.md](DEPLOY.md), later ideas in [ROADMAP.md](ROADMAP.md).
+
+## Layout
+
+```
+backend/     FastAPI app, Alembic migrations, tests
+web/         React Mini App
+content/     test files, topic lists and images (not in git except example.yaml)
+docker/      nginx config, initdb script for the test database
+docs/
+```
+
+Code is organised by feature. Each feature owns its kind of content end to end: models, schemas, services, routes and screens. Code moves down into a shared layer only when every feature uses it the same way; a few lines repeated per feature, checked by a shared type, beat one function that knows every feature's models. The shared core imports no feature. Domain code imports nothing from the HTTP layer or from the Telegram integration. One module owns everything Telegram-specific: init data verification, Bot API calls and the webhook.
+
+## Rules
+
+1. **Attempts keep a copy of what they showed.** Starting an attempt copies the test's questions, options, answers and solutions into the attempt. Editing or deleting a test never changes past results.
+2. **Everything exam-specific is data.** Duration, scoring, question kinds, topics, content language and the exam a test belongs to come from the content files. No code checks which exam a test is.
+3. **Correct answers and solutions never reach the browser before submission.** The attempt endpoint returns questions without answers and solutions; review returns them only for submitted attempts. A test covers this.
+4. **The server owns time.** Starting an attempt sets `deadline_at = started_at + duration`. Answers saved after the deadline are rejected. An attempt past its deadline is submitted the next time anything reads it, so no background job is needed. The client only displays the countdown. Services take `now` as an argument instead of reading the clock. Times are stored in UTC; anything shown or grouped by day (dates on screen, reports) goes through one helper using `Asia/Tashkent`.
+5. **Every answer is saved when it is given.** One endpoint saves an answer of any kind, validated against the question's kind. A unique constraint on (attempt, question, part) with an update on conflict handles two fast saves.
+6. **Grading is a pure function per answer kind.** Given the answer spec and the student's value it returns correct or not. Test totals come from the test's scoring method. Both follow the variant rules below.
+7. **Images are content.** Import resizes them to a longest side of 1200 px and converts them to WebP, lossless for drawings and maps, high quality for photos, so small text stays sharp. They are stored under the hash of their bytes in `MEDIA_DIR`, and questions keep the hash. Every image URL is built by one function, so moving to object storage changes one place.
+8. **YAML scalars are read as strings.** The loader drops YAML 1.1's implicit types, so `19:30`, `no` and `1e5` stay as written; Pydantic converts typed fields.
+9. **Users are internal; Telegram is a way to log in.** Everything refers to `users.id`. A login method's own id lives only in `identities` (provider, external id, user), which login reads and the Telegram integration uses to send messages. The client sends Telegram's raw `initData` to the login endpoint; the server checks its signature, accepts it for one hour after `auth_date`, creates or updates the user and identity, and returns a session token. Tokens are stored hashed and last 24 hours, longer than any exam. The client keeps the token in memory only and logs in again at every launch. Every other request sends `Authorization: Bearer <token>`. No cookies, so the app also works in the web client's iframe.
+10. **Interface text is translated, content is not.** Every visible string in `web/` goes through `t()` with `uz` and `ru` catalogs. A test's text is shown in its own `language`.
+11. **The Telegram webhook trusts nothing without its secret.** Requests whose `X-Telegram-Bot-Api-Secret-Token` header doesn't match `WEBHOOK_SECRET` get 403.
+12. **Traffic limits are set in nginx,** keyed by the `Authorization` header for API calls and by IP address for login and the webhook. Answer saving starts at 30 requests per 10 seconds per token and is adjusted from the logs once real students use it. Limits that are product rules, such as one active attempt per test, belong in the services and the database.
+
+## Variants
+
+Question kinds, answer kinds and scoring methods are variants: a closed set of options chosen by a field in the content (`kind`, or `method` for scoring).
+
+- **Each variant has its own schema**, joined in a discriminated union on that field. A variant's schema carries only its own fields; validation rejects fields from other variants. Shared base models hold only fields that mean the same for every variant (`slug`, `topic`, `image`, `solution`).
+- **Behaviour is chosen by the variant, in one place per concern:** grading and answer validation in the backend (`match` with `assert_never`), rendering in the web app (`Record<Kind, Component>`). A missing handler is a type error, so CI fails until every variant is handled. No other code branches on a variant.
+- **Adding a variant** means: its schema in the union, its handler for each concern, its format in [CONTENT.md](CONTENT.md), and a test for its edge cases. The API types are regenerated, which makes the web app fail to build until it renders the new kind.
+- **Storage:** columns hold what is common or queried (test, slug, position, kind, topic); each variant's own content and answer spec are a JSONB value validated by its schema on import.
+- **Scoring methods** are variants of the test's `scoring` field. A method that needs parameters takes a mapping (`scoring: {method: weighted, ...}`); a method without parameters may be written as its name alone.
+- **A variant is added only when a real test needs it.** No settings or kinds in advance.
+
+## Backend
+
+- **Async throughout:** FastAPI, SQLAlchemy's async engine with psycopg, `httpx.AsyncClient` for the Bot API. Relationships are declared `lazy="raise"`, so a missing explicit load (`selectinload`) fails loudly instead of hitting the database by surprise. Sessions use `expire_on_commit=False`. Blocking work (image conversion) runs only in the import command, never in a request.
+- **Routes stay thin:** read the request, call a service, choose the response. Services never import FastAPI.
+- **Owned rows load through helpers that check ownership.** Someone else's object answers 404, never 403. An action that conflicts with the current state (answering a submitted attempt) answers 409. Every error is JSON with a stable `code` and an English `message`; 401 when the token is missing or expired. The web app translates by `code`.
+- **The database enforces invariants:** unique and partial unique indexes, CHECK constraints. Services catch the integrity error, roll back and recover; never check-then-insert alone.
+- **One commit per service write, at the end,** so related changes save together.
+- **Limits are constants in one place,** next to the content schemas (options per question, image size, duration range). Validation, the conversion prompt and the docs read them from there.
+- **Outbound redirects** (`/go/<target>`) only go to targets from a fixed list in config; any other value answers 404.
+- **Paths come from constants in config,** never from `__file__` elsewhere. `__init__.py` files stay empty.
+
+## Migrations
+
+- A new non-null column on an existing table needs a server default.
+- Read every autogenerated migration: renames come out as drop and add and lose data; CHECK constraints are not detected, so add them by hand.
+- Data migrations get their own revision and a test.
+- CI runs `upgrade head`, `alembic check`, `downgrade base`, then the tests, on PostgreSQL.
+
+## User data
+
+Stored per student: the internal id, Telegram's user id in `identities`, first and last name, username, language code, the `start_param` of their first launch, and their attempts and events. No phone numbers, no contacts, nothing from chats. Names are shown only to the student themself until a feature that shows them to others (rankings) is added and says so. Deleting a user removes their identities, attempts and events. Logs and error reports carry the internal user id, never names or answers.
+
+## Logging, errors and reports
+
+**Application logs.** JSON lines to stdout: time, level, request id, method, path, status, duration, internal user id, and every unhandled exception with its traceback. Docker rotates them (`max-size` 10 MB, 5 files). Answer values, names, tokens and `initData` are never logged.
+
+**Error reporting.** Sentry for the backend and the web app, enabled when `SENTRY_DSN` is set, with the release set to the git commit. Web errors carry Telegram's platform and version, because WebView-specific failures are invisible otherwise. No session replay, no request bodies.
+
+**Uptime.** An external monitor calls `GET /api/health`, which checks the database.
+
+**Product events.** An `events` table (user, name, properties, created_at), written by the server inside the same transaction as the action it records:
+
+| Event               | When                                 | Properties                                |
+| ------------------- | ------------------------------------ | ----------------------------------------- |
+| `user_created`      | first login                          | `start_param`, `platform`                 |
+| `app_opened`        | every login                          | `start_param`, `platform`                 |
+| `attempt_started`   | an attempt starts                    | `test`                                    |
+| `attempt_submitted` | submitted by the student or deadline | `test`, `score`, `max`, `seconds`, `auto` |
+| `review_opened`     | the review screen loads              | `test`                                    |
+| `link_opened`       | an outbound link is followed         | `target`                                  |
+
+Outbound links go through `GET /go/<target>`, which records `link_opened` and redirects, so no tracking runs in the browser. Sources are tracked with Telegram start parameters: `https://t.me/<bot>?startapp=<source>` puts `<source>` into the init data.
+
+**Reports.** `cli report --from <date> --to <date>` prints, for the period and per source: new users, active students (at least one submitted attempt), attempts started and submitted, completion rate, share submitted by the deadline, median duration, average score per test, correct answers per topic, students active on two or more days, outbound link opens, and the questions with the lowest share of correct answers. Definitions are fixed here so numbers from different periods compare.
+
+## Choices that have an obvious alternative
+
+- **React instead of server-rendered pages.** The exam screen holds a lot of state, and page reloads flash inside Telegram's WebView.
+- **No bot process.** The Mini App opens from the menu button and the bot's profile, set once. Replying to `/start` is one webhook route; messages to students are Bot API calls. A conversational bot would call domain services directly, never the HTTP API.
+- **Telegram's signature once, then our own token.** Login checks `initData` once and issues a 24-hour session token kept hashed in PostgreSQL, instead of sending `initData` with every request (its one-hour age limit would end sessions mid-exam, and a longer limit weakens replay protection) or using cookies (blocked or partitioned in the web client's iframe). Sessions stay in PostgreSQL: an indexed lookup is fast enough, and the app logs in again at every launch, so a separate session store adds a service without changing behaviour.
+- **Async SQLAlchemy.** Requests mostly wait on the database and Telegram; async lets one process serve many waiting requests. Its usual trap, implicit lazy loading, is closed by `lazy="raise"`.
+- **Local media.** Images are small and rebuilt from content by import; a Docker volume served by nginx is enough until there is more than one server.
+- **Own events table instead of a hosted analytics service.** Events are written in the same transaction as the action, can't be blocked in the browser, and reports are SQL.
+
+## Frontend
+
+- Feature folders own their screens, hooks and strings; shared code holds only what two features use.
+- Server state through TanStack Query. The exam screen keeps answers in a reducer and saves each change optimistically; a failed save shows a floating error and retries.
+- Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists.
+- shadcn/ui is used only for behaviour-heavy primitives (dialog, bottom sheet, toast), restyled with the app's own tokens. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
+- `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema. CI fails if the committed file differs.
+- Messages are whole sentences with named placeholders, never fragments glued together.
+
+## Design
+
+- During an exam the screen is calm: question text first, large readable type, options as full-width rows that are clearly tappable, the timer and question grid one tap away. No animation inside the exam except state changes.
+- Results and history may be livelier: the score as a large number, correct and wrong in one consistent green and red, a short celebration once after submitting.
+- Colours come from Telegram's theme parameters. Every page is checked on a phone first, in both languages and in Telegram's light and dark themes.
+
+## Commands
+
+```bash
+docker compose up -d --wait db
+cd backend
+uv sync
+uv run alembic upgrade head
+uv run fastapi dev app/main.py
+uv run pytest                                   # on app_test; tables recreated per test
+uv run ruff check . && uv run ruff format --check .
+uv run pyright
+uv run alembic revision --autogenerate -m "..."  # read the file before upgrading
+uv run alembic check
+uv run python -m app.cli check ../content/<path>.yaml
+uv run python -m app.cli import ../content/<path>.yaml
+uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
+cd ../web
+pnpm dev
+pnpm gen:api                                    # backend must be running
+pnpm typecheck && pnpm lint && pnpm build
+```
+
+Formatting is ruff for the backend and Prettier for the web app. CI runs lint, type checks, the build, the migration checks and the tests on every push and is the check of record.
+
+## Tests
+
+- Three levels: pure rules with no database (grading, parsing, init data), services against a real database per test, routes through an async test client.
+- What they cover: init data verification (valid, tampered, expired), answers hidden before submission, saving after the deadline, two fast saves, someone else's attempt, every answer kind with its edge cases, YAML values that YAML 1.1 would change, and report numbers on a small fixed set of attempts.
+- A bug fix starts with a test that fails because of the bug.
+- Library warnings fail the run.
+- Test setup pins every setting the tests depend on, so a local `.env` can't change them.
+- Tests guard what silently rots: translation catalogs complete with no missing keys, `content/example.yaml` and its topic list parse, every CHECK and partial index exists after migrating.
+
+## Commits
+
+`type(scope): summary` with scopes `api`, `web`, `content`, `tests`, `attempts`, `auth`, `telegram`, `events`, `deploy`, `docs`.
