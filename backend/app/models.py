@@ -4,5 +4,17 @@ migrations, tests) import this module; feature code imports models from its feat
 from app.auth.models import Identity, User, UserSession
 from app.core.base import Base
 from app.events.models import Event
+from app.exams.models import Exam, Question, Subject, Test, Topic
 
-__all__ = ["Base", "Event", "Identity", "User", "UserSession"]
+__all__ = [
+    "Base",
+    "Event",
+    "Exam",
+    "Identity",
+    "Question",
+    "Subject",
+    "Test",
+    "Topic",
+    "User",
+    "UserSession",
+]

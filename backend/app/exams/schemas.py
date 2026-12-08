@@ -25,8 +25,9 @@ MAX_TITLE = 200
 MAX_LABEL = 8
 MAX_FILE_BYTES = 1024 * 1024
 IMAGE_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
+MAX_IMAGE_SIDE = 1200
 
-type Language = Literal["uz", "ru", "en", "kaa"]
+Language = Literal["uz", "ru", "en", "kaa"]
 type Letter = Literal["A", "B", "C", "D", "E", "F"]
 
 SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")

@@ -39,7 +39,7 @@ topics:
     scope: "Scale, coordinates, time zones, reading and measuring on a map."
 ```
 
-- `slug` is permanent. Renaming a topic changes `name`; merging two topics changes the list and the questions that used them, then everything is imported again.
+- `slug` is permanent. Renaming a topic changes `name`; merging two topics changes the list and the questions that used them, then everything is imported again. A topic removed from the list is deleted at the next import once no imported test uses it.
 - `scope` is one line saying what belongs to the topic. When a question could fit two topics, the one whose scope names it wins; if none does, the scope lines are fixed, not stretched per question.
 - Topics stay at the level of the specification's content areas. A narrower level is added only when reports show the broad one hides what students need.
 
@@ -175,7 +175,7 @@ All values are written as strings in quotes when in doubt. The loader reads ever
 
 1. `uv run python -m app.cli check ../content/.../file.yaml` (from `backend/`) until there are no errors. Errors name the line. The format is checked first; topics, duplicate slugs and images are checked once the format passes, so fixing one round can reveal the next.
 2. Compare the file with the original paper side by side: question count, wording, every answer against the answer key, every image present, every topic plausible.
-3. Import, take the test once in the app, and look at the review screen.
+3. `uv run python -m app.cli import ../content/.../file.yaml`. Importing again replaces the test's questions; attempts already taken keep their own copy. Take the test once in the app and look at the review screen.
 
 ## Converting a PDF with a chatbot
 

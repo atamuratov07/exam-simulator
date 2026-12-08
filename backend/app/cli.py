@@ -1,11 +1,17 @@
 import argparse
+import asyncio
 import json
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
+from app.core.base import utcnow
+from app.core.config import get_settings
+from app.core.db import SessionLocal, engine
+from app.exams import images
 from app.exams.errors import ContentError
-from app.exams.loader import load_test
+from app.exams.loader import LoadedTest, load_test
+from app.exams.service import ImportResult, import_test
 
 
 class Args(argparse.Namespace):
@@ -19,6 +25,10 @@ def parse(argv: Sequence[str] | None) -> Args:
     commands.add_parser("openapi", help="print the API's OpenAPI schema as JSON")
     check = commands.add_parser("check", help="validate a test file without a database")
     check.add_argument("file", type=Path)
+    import_ = commands.add_parser(
+        "import", help="add a test file, or update it by slug"
+    )
+    import_.add_argument("file", type=Path)
     return parser.parse_args(argv, namespace=Args())
 
 
@@ -33,18 +43,53 @@ def main(argv: Sequence[str] | None = None) -> int:
             json.dump(app.openapi(), sys.stdout)
 
         case "check":
-            try:
-                loaded = load_test(args.file)
-            except ContentError as e:
-                print("\n".join(e.lines()), file=sys.stderr)
+            loaded = load(args.file)
+            if loaded is None:
                 return 1
-            questions, images = loaded.test.question_count, len(loaded.images)
-            print(f"{args.file}: {questions} questions, {images} images, no errors")
+            questions, count = loaded.test.question_count, len(loaded.images)
+            print(f"{args.file}: {questions} questions, {count} images, no errors")
+
+        case "import":
+            loaded = load(args.file)
+            if loaded is None:
+                return 1
+            # Images go first: they are named by content, so a failed import leaves only
+            # files that the next run reuses.
+            media_dir = get_settings().media_dir
+            hashes: dict[str, str] = {}
+            new = 0
+            for written, path in loaded.images.items():
+                image = images.convert(path)
+                new += images.save(media_dir, image)
+                hashes[written] = image.hash
+            result = asyncio.run(import_into_db(loaded, hashes))
+            test = loaded.test
+            action = "added" if result.created else "updated"
+            print(
+                f"{action} {test.exam}/{test.subject}/{test.slug}: {result.questions} questions, "
+                f"{len(hashes)} images ({new} new)"
+            )
 
         case _:
             raise AssertionError(f"unhandled command {args.command!r}")
 
     return 0
+
+
+def load(file: Path) -> LoadedTest | None:
+    try:
+        return load_test(file)
+    except ContentError as e:
+        print("\n".join(e.lines()), file=sys.stderr)
+        return None
+
+
+async def import_into_db(loaded: LoadedTest, hashes: dict[str, str]) -> ImportResult:
+    try:
+        async with SessionLocal() as db:
+            return await import_test(db, loaded, hashes, now=utcnow())
+    finally:
+        await engine.dispose()
 
 
 if __name__ == "__main__":
