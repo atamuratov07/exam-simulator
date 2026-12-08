@@ -1,0 +1,19 @@
+@import 'tailwindcss';
+
+/* Telegram's theme, bound to --tg-theme-* by shared/telegram.ts. The fallbacks are
+   Telegram's light theme, used before binding and in a plain browser. */
+@theme inline {
+	--color-bg: var(--tg-theme-bg-color, #ffffff);
+	--color-secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
+	--color-text: var(--tg-theme-text-color, #000000);
+	--color-hint: var(--tg-theme-hint-color, #999999);
+	--color-link: var(--tg-theme-link-color, #2481cc);
+	--color-button: var(--tg-theme-button-color, #2481cc);
+	--color-button-text: var(--tg-theme-button-text-color, #ffffff);
+}
+
+@layer base {
+	body {
+		@apply min-h-dvh bg-bg text-text antialiased;
+	}
+}

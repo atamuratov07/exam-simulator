@@ -25,7 +25,7 @@ Code is organised by feature. Each feature owns its kind of content end to end: 
 7. **Images are content.** Import resizes them to a longest side of 1200 px and converts them to WebP, lossless for drawings and maps, high quality for photos, so small text stays sharp. They are stored under the hash of their bytes in `MEDIA_DIR`, and questions keep the hash. Every image URL is built by one function, so moving to object storage changes one place.
 8. **YAML scalars are read as strings.** The loader drops YAML 1.1's implicit types, so `19:30`, `no` and `1e5` stay as written; Pydantic converts typed fields.
 9. **Users are internal; Telegram is a way to log in.** Everything refers to `users.id`. A login method's own id lives only in `identities` (provider, external id, user), which login reads and the Telegram integration uses to send messages. The client sends Telegram's raw `initData` to the login endpoint; the server checks its signature, accepts it for one hour after `auth_date`, creates or updates the user and identity, and returns a session token. Tokens are stored hashed and last 24 hours, longer than any exam. The client keeps the token in memory only and logs in again at every launch. Every other request sends `Authorization: Bearer <token>`. No cookies, so the app also works in the web client's iframe. With `DEV_FAKE_USER` on, `POST /api/auth/dev` logs in one fixed development user (provider `dev`); the route always exists, so the API schema is the same everywhere, and answers 404 when the setting is off. The client reports Telegram's `platform` next to `initData`; it is unsigned and used only for events.
-10. **Interface text is translated, content is not.** Every visible string in `web/` goes through `t()` with `uz` and `ru` catalogs. A test's text is shown in its own `language`.
+10. **Interface text is translated, content is not.** Every visible string in `web/` goes through a feature's `t()` with `uz` and `ru` catalogs. A test's text is shown in its own `language`.
 11. **The Telegram webhook trusts nothing without its secret.** Requests whose `X-Telegram-Bot-Api-Secret-Token` header doesn't match `WEBHOOK_SECRET` get 403.
 12. **Traffic limits are set in nginx,** keyed by the `Authorization` header for API calls and by IP address for login and the webhook. Answer saving starts at 30 requests per 10 seconds per token and is adjusted from the logs once real students use it. Limits that are product rules, such as one active attempt per test, belong in the services and the database.
 
@@ -99,9 +99,10 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 - Feature folders own their screens, hooks and strings; shared code holds only what two features use.
 - Server state through TanStack Query. The exam screen keeps answers in a reducer and saves each change optimistically; a failed save shows a floating error and retries.
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
-- Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists.
+- Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
 - shadcn/ui is used only for behaviour-heavy primitives (dialog, bottom sheet, toast), restyled with the app's own tokens. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
-- `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema. CI fails if the committed file differs.
+- `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema. CI fails if the committed file differs. Requests go through the typed `openapi-fetch` client, so a renamed route or a changed body or response fails the type check. TypeScript stays on 5.x until `openapi-typescript` supports 7, which no longer ships the compiler API it uses.
+- Each feature declares its strings with `catalog({ uz, ru })`. Both languages have the same keys, so a missing translation fails the type check.
 - Messages are whole sentences with named placeholders, never fragments glued together.
 
 ## Design
@@ -141,7 +142,7 @@ Formatting is ruff for the backend and Prettier for the web app. CI runs lint, t
 - A bug fix starts with a test that fails because of the bug.
 - Library warnings fail the run.
 - Test setup pins every setting the tests depend on, so a local `.env` can't change them.
-- Tests guard what silently rots: translation catalogs complete with no missing keys, `content/example.yaml` and its topic list parse, every CHECK and partial index exists after migrating.
+- Tests guard what silently rots: `content/example.yaml` and its topic list parse, every CHECK and partial index exists after migrating.
 
 ## Commits
 
