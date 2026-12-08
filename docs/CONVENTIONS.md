@@ -7,7 +7,7 @@ How the code is organised and the rules it follows. The test format, answer kind
 ```
 backend/     FastAPI app, Alembic migrations, tests
 web/         React Mini App
-content/     test files, topic lists and images (not in git except example.yaml)
+content/     test files, topic lists and images (not in git except example/)
 docker/      nginx config, initdb script for the test database
 docs/
 ```
@@ -143,7 +143,7 @@ Formatting is ruff for the backend and Prettier for the web app. CI runs lint, t
 - A bug fix starts with a test that fails because of the bug.
 - Library warnings fail the run.
 - Test setup pins every setting the tests depend on, so a local `.env` can't change them.
-- Tests guard what silently rots: `content/example.yaml` and its topic list parse, every CHECK and partial index exists after migrating.
+- Tests guard what silently rots: `content/example/` passes `check`, every CHECK and partial index exists after migrating.
 
 ## Commits
 

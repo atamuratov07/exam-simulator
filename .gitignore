@@ -1,6 +1,6 @@
 # content is private 
 content/*
-!content/example.yaml
+!content/example/
 media/
 
 .env

@@ -1,0 +1,80 @@
+# Invented questions that use every question kind and answer kind. Run:
+#   uv run python -m app.cli check ../content/example/geography/sample.yaml
+exam: example
+subject: geography
+slug: sample
+title: "Sample test"
+source: "Exam Simulator"
+language: en
+duration_minutes: "30"
+scoring: per_item
+
+items:
+  - slug: q01
+    kind: single_choice
+    topic: hydrosphere
+    prompt: "Which river is the longest?"
+    options: ["Nile", "Amazon", "Yangtze", "Volga"]
+    answer: A
+    solution: "The Nile is about 6 650 km long."
+
+  - slug: q02
+    kind: single_choice
+    topic: maps
+    prompt: "Which point on the map is furthest north?"
+    image: sample/q02.png
+    options: ["A", "B", "C", "D"]
+    answer: B
+
+  - slug: climate-belts
+    kind: matching
+    topic: climate
+    intro: "Match each place with its climate belt."
+    options: ["equatorial", "subequatorial", "tropical", "subtropical", "temperate", "subarctic"]
+    items:
+      - slug: q03
+        prompt: "Singapore"
+        answer: A
+      - slug: q04
+        prompt: "Rome"
+        answer: D
+
+  - slug: q05
+    kind: written
+    topic: maps
+    prompt: "A region measures 4 cm² on a map. It has 2 400 000 people, 50 per km²."
+    parts:
+      - label: a
+        prompt: "Find the region's area."
+        answer: { kind: number, value: "48000", unit: "km²" }
+        solution: "2 400 000 : 50 = 48 000 km²"
+      - label: b
+        prompt: "Write the map's scale as a ratio."
+        answer: { kind: text, accept: ["1:11 000 000", "1 : 11000000"] }
+
+  - slug: q06
+    kind: written
+    topic: maps
+    prompt: "At 120° E it is 02:30 zone time."
+    parts:
+      - label: a
+        prompt: "What is the zone time at 20° E?"
+        answer: { kind: time, value: "19:30" }
+      - label: b
+        prompt: "At which longitude is the local time 21:20?"
+        answer: { kind: coordinate, value: "42°30' E" }
+
+  - slug: q07
+    kind: single_choice
+    topic: climate
+    image: sample/q07.png # the whole question and its options, as printed
+    option_count: 3
+    answer: C
+
+  - slug: q08
+    kind: written
+    topic: hydrosphere
+    prompt: "Which of these are lakes: I Caspian Sea, II Black Sea, III Aral Sea, IV Red Sea?"
+    parts:
+      - label: a
+        answer: { kind: set, value: ["I", "III"] }

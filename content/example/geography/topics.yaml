@@ -1,0 +1,11 @@
+name: { uz: "Geografiya", ru: "География" }
+topics:
+  - slug: climate
+    name: { uz: "Atmosfera va iqlim", ru: "Атмосфера и климат" }
+    scope: "Atmosphere, climate types and belts, weather, climate maps."
+  - slug: hydrosphere
+    name: { uz: "Gidrosfera", ru: "Гидросфера" }
+    scope: "Oceans, seas, rivers, lakes, glaciers and groundwater."
+  - slug: maps
+    name: { uz: "Geografik xaritalar", ru: "Географические карты" }
+    scope: "Scale, coordinates, time zones, reading and measuring on a map."

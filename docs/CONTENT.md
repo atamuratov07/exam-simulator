@@ -1,10 +1,11 @@
 # Test content
 
-A test is one YAML file in `content/`, with its images next to it. Each exam and subject has one topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. Content is not committed: only `content/example.yaml` is in git, and examples in this document are invented.
+A test is one YAML file in `content/<exam>/<subject>/`, with its images next to it. The exam folder holds `exam.yaml` with the exam's name, and each subject folder holds `topics.yaml` with the subject's name and topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. Content is not committed: only `content/example/` is in git, and examples in this document are invented.
 
 ```
 content/
   national-certificate/
+    exam.yaml
     geography/
       topics.yaml
       2026-10-23.yaml
@@ -13,20 +14,29 @@ content/
         q07.png
 ```
 
+The folders must match the file's `exam` and `subject`, because they decide which topic list applies; `check` refuses a test in the wrong folder.
+
+```yaml
+# exam.yaml
+name: { uz: "Milliy sertifikat", ru: "Национальный сертификат" }
+```
+
 ## Topics
 
 Every question has exactly one topic from its exam and subject's `topics.yaml`. The list is curated, not invented per test: for an exam with a published specification, topics follow the specification's content areas, one topic per area. A question's topic must exist in the list, or `check` fails.
 
 ```yaml
-- slug: climate
-  name: { uz: "Atmosfera va iqlim", ru: "Атмосфера и климат" }
-  scope: "Atmosphere, climate types and belts, weather, climate maps."
-- slug: hydrosphere
-  name: { uz: "Gidrosfera", ru: "Гидросфера" }
-  scope: "Oceans, seas, rivers, lakes, glaciers and groundwater."
-- slug: maps
-  name: { uz: "Geografik xaritalar", ru: "Географические карты" }
-  scope: "Scale, coordinates, time zones, reading and measuring on a map."
+name: { uz: "Geografiya", ru: "География" }
+topics:
+  - slug: climate
+    name: { uz: "Atmosfera va iqlim", ru: "Атмосфера и климат" }
+    scope: "Atmosphere, climate types and belts, weather, climate maps."
+  - slug: hydrosphere
+    name: { uz: "Gidrosfera", ru: "Гидросфера" }
+    scope: "Oceans, seas, rivers, lakes, glaciers and groundwater."
+  - slug: maps
+    name: { uz: "Geografik xaritalar", ru: "Географические карты" }
+    scope: "Scale, coordinates, time zones, reading and measuring on a map."
 ```
 
 - `slug` is permanent. Renaming a topic changes `name`; merging two topics changes the list and the questions that used them, then everything is imported again.
@@ -132,13 +142,14 @@ Items are numbered in file order; each matching item and each written question t
 - `source`: who made the test, as named on the paper (authors, a publisher or a learning centre). Shown on the test card.
 - `scoring`: a method name (`per_item`), or a mapping with `method` and that method's own parameters.
 - `topic`: one slug from the exam and subject's `topics.yaml`. On a matching group it covers all its items.
-- `options`: 2 to 6 strings, shown with letters A to F. When the question's image already shows the options, write `option_count` (2 to 6) instead and only the letters are shown. `answer` is a letter.
-- `image`: a path relative to the YAML file. Every question kind may have one; a matching group may have one for the whole group. When the image shows the whole question exactly as printed (formulas, a map, a table), `prompt` may be left out. Every question has a `prompt`, an `image` or both.
-- `solution`: plain text, shown in review. Optional on every question and part.
+- `options`: 2 to 6 strings, shown with letters A to F, on single choice questions and matching groups. When the question's image already shows the options, write `option_count` (2 to 6) instead and only the letters are shown. `answer` is a letter.
+- `image`: a path relative to the YAML file, inside the test's folder: written with `/`, never `..` or an absolute path, PNG, JPEG or WebP. Every question kind may have one; a matching group may have one for the whole group. When the image shows the whole question exactly as printed (formulas, a map, a table), `prompt` may be left out. Every question has a `prompt`, an `image` or both.
+- `prompt`, `intro` and `solution` are plain text; `\n` starts a new paragraph.
+- `solution`: shown in review. Optional on every single choice question, matching item and written part.
 - Answer specs for written parts:
-  - `number`: `value`, optional `unit`, optional `tolerance` (absolute, default 0).
+  - `number`: `value` with a decimal point, optional `unit`, optional `tolerance` (absolute, default 0).
   - `time`: `value` as `HH:MM`.
-  - `coordinate`: `value` as degrees, minutes and a hemisphere letter (N, S, E, W).
+  - `coordinate`: `value` as degrees, minutes and a hemisphere letter (N, S, E, W), like `42°30' E`; minutes may be left out when they are zero.
   - `set`: `value` as a list; order is ignored.
   - `text`: `accept` with every acceptable variant, optional `reject` with near answers that must never be accepted. See [Answer kinds](#answer-kinds).
 
@@ -162,7 +173,7 @@ All values are written as strings in quotes when in doubt. The loader reads ever
 
 ## Checking a converted file
 
-1. `uv run python -m app.cli check content/.../file.yaml` until there are no errors. Errors name the line.
+1. `uv run python -m app.cli check ../content/.../file.yaml` (from `backend/`) until there are no errors. Errors name the line. The format is checked first; topics, duplicate slugs and images are checked once the format passes, so fixing one round can reveal the next.
 2. Compare the file with the original paper side by side: question count, wording, every answer against the answer key, every image present, every topic plausible.
 3. Import, take the test once in the app, and look at the review screen.
 

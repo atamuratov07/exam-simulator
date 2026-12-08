@@ -53,4 +53,4 @@ In a normal browser the app logs in as a fake development user (`DEV_FAKE_USER=1
 - [docs/DEPLOY.md](docs/DEPLOY.md): Telegram setup, production and backups.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what may come next.
 
-Test content is not part of this repository. Only `content/example.yaml` is committed.
+Test content is not part of this repository. Only `content/example/` is committed.
