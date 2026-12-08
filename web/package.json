@@ -11,7 +11,8 @@
 		"lint": "oxlint",
 		"format": "prettier --write .",
 		"format:check": "prettier --check .",
-		"gen:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts",
+		"gen:api": "uv run --directory ../backend python -m app.cli openapi | openapi-typescript -o src/api/schema.d.ts",
+		"check:api": "pnpm gen:api --check",
 		"preview": "vite preview"
 	},
 	"dependencies": {

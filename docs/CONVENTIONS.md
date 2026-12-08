@@ -101,7 +101,7 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
 - Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
 - shadcn/ui is used only for behaviour-heavy primitives (dialog, bottom sheet, toast), restyled with the app's own tokens. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
-- `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema. CI fails if the committed file differs. Requests go through the typed `openapi-fetch` client, so a renamed route or a changed body or response fails the type check. TypeScript stays on 5.x until `openapi-typescript` supports 7, which no longer ships the compiler API it uses.
+- `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema, which `python -m app.cli openapi` prints without starting a server. `pnpm check:api` fails if the committed file differs; CI runs it. Requests go through the typed `openapi-fetch` client, so a renamed route or a changed body or response fails the type check. TypeScript stays on 5.x until `openapi-typescript` supports 7, which no longer ships the compiler API it uses.
 - Each feature declares its strings with `catalog({ uz, ru })`. Both languages have the same keys, so a missing translation fails the type check.
 - Messages are whole sentences with named placeholders, never fragments glued together.
 
@@ -129,7 +129,8 @@ uv run python -m app.cli import ../content/<path>.yaml
 uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
 cd ../web
 pnpm dev
-pnpm gen:api                                    # backend must be running
+pnpm gen:api                                    # after changing an API schema
+pnpm check:api
 pnpm typecheck && pnpm lint && pnpm build
 ```
 
