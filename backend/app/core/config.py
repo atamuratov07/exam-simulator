@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from pydantic import SecretStr
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     media_dir: Path = ROOT_DIR / "media"
     dev_fake_user: bool = False
     sentry_dsn: SecretStr | None = None
+
+    @field_validator("media_dir")
+    @classmethod
+    def from_root(cls, path: Path) -> Path:
+        return path if path.is_absolute() else ROOT_DIR / path
 
     @property
     def sqlalchemy_url(self) -> str:
