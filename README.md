@@ -31,7 +31,7 @@ Tests are written as YAML files, checked against a schema and a curated topic li
 Requirements: Docker, uv, pnpm, and a Telegram bot for development (see [docs/DEPLOY.md](docs/DEPLOY.md#telegram)).
 
 ```bash
-cp .env.example .env                      # fill in DEV_BOT_TOKEN
+cp .env.example .env                      # fill in the development bot's BOT_TOKEN
 docker compose up -d --wait db
 cd backend
 uv sync
