@@ -64,7 +64,7 @@ Stored per student: the internal id, Telegram's user id in `identities`, first a
 
 ## Logging, errors and reports
 
-**Application logs.** JSON lines to stdout: time, level, request id, method, path, status, duration, internal user id, and every unhandled exception with its traceback. Docker rotates them (`max-size` 10 MB, 5 files). Answer values, names, tokens and `initData` are never logged.
+**Application logs.** JSON lines to stdout: time, level, request id, method, path, status, duration, internal user id, and every unhandled exception with its traceback. Each request is one line, written by a middleware; an unhandled exception adds its traceback to that line and the client gets a JSON 500 with the code `internal_error`. The request id comes from nginx's `X-Request-ID` header when present, otherwise it is generated, and it is returned in the response's `X-Request-ID`. Auth binds the user id to the request once it knows it. Docker rotates the logs (`max-size` 10 MB, 5 files). Answer values, names, tokens and `initData` are never logged: the path is logged without its query string, no headers or bodies are logged, and the database engine hides SQL parameters in errors.
 
 **Error reporting.** Sentry for the backend and the web app, enabled when `SENTRY_DSN` is set, with the release set to the git commit. Web errors carry Telegram's platform and version, because WebView-specific failures are invisible otherwise. No session replay, no request bodies.
 
