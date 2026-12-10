@@ -84,7 +84,18 @@ Stored per student: the internal id, Telegram's user id in `identities`, first a
 
 Outbound links go through `GET /go/<target>`, which records `link_opened` and redirects, so no tracking runs in the browser. Sources are tracked with Telegram start parameters: `https://t.me/<bot>?startapp=<source>` puts `<source>` into the init data.
 
-**Reports.** `cli report --from <date> --to <date>` prints, for the period and per source: new users, active students (at least one submitted attempt), attempts started and submitted, completion rate, share submitted by the deadline, median duration, average score per test, correct answers per topic, students active on two or more days, outbound link opens, and the questions with the lowest share of correct answers. Definitions are fixed here so numbers from different periods compare.
+**Reports.** `cli report --from <date> --to <date>` prints numbers for the local days from and to, both included, in total and per source. The source is the `start_param` of a user's first launch, `direct` without one; deleted users' attempts and events count only in the total. The definitions are fixed here so numbers from different periods compare:
+
+- **New users:** users created in the period.
+- **Attempts started:** attempts started in the period. Every other attempt number is about these.
+- **Attempts discarded:** `attempt_discarded` events in the period. Discarded attempts are deleted and count in no other number.
+- **Attempts submitted, completion rate:** how many of them are submitted, and their share. An attempt nobody reads after its deadline stays unsubmitted, so this counts students who came back for their result.
+- **Submitted by the deadline:** the share of submitted attempts where time ran out.
+- **Median duration:** time taken, as in rule 4.
+- **Active students:** users with a submitted attempt. **Active on 2+ days:** those whose submitted attempts started on two or more local days.
+- **Outbound link opens:** `link_opened` events in the period, also per target.
+- **Average score per test:** the mean of score divided by the maximum, over submitted attempts.
+- **Correct answers per topic,** and the 10 questions or written parts with the lowest share of correct answers among those in at least 5 submitted attempts. Unanswered counts as wrong.
 
 ## Choices that have an obvious alternative
 

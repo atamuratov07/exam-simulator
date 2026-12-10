@@ -3,6 +3,7 @@ import asyncio
 import json
 import sys
 from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 
 from app.core.base import utcnow
@@ -12,11 +13,14 @@ from app.exams import images
 from app.exams.errors import ContentError
 from app.exams.loader import LoadedTest, load_test
 from app.exams.service import ImportResult, import_test
+from app.reports.service import build, render
 
 
 class Args(argparse.Namespace):
     command: str = ""
     file: Path = Path()
+    first: date = date.min
+    last: date = date.min
 
 
 def parse(argv: Sequence[str] | None) -> Args:
@@ -29,6 +33,11 @@ def parse(argv: Sequence[str] | None) -> Args:
         "import", help="add a test file, or update it by slug"
     )
     import_.add_argument("file", type=Path)
+    report = commands.add_parser(
+        "report", help="print usage numbers for a period of local days"
+    )
+    report.add_argument("--from", dest="first", type=date.fromisoformat, required=True)
+    report.add_argument("--to", dest="last", type=date.fromisoformat, required=True)
     return parser.parse_args(argv, namespace=Args())
 
 
@@ -70,6 +79,12 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"{len(hashes)} images ({new} new)"
             )
 
+        case "report":
+            if args.last < args.first:
+                print("--to is before --from", file=sys.stderr)
+                return 1
+            print(asyncio.run(report_from_db(args.first, args.last)))
+
         case _:
             raise AssertionError(f"unhandled command {args.command!r}")
 
@@ -88,6 +103,14 @@ async def import_into_db(loaded: LoadedTest, hashes: dict[str, str]) -> ImportRe
     try:
         async with SessionLocal() as db:
             return await import_test(db, loaded, hashes, now=utcnow())
+    finally:
+        await engine.dispose()
+
+
+async def report_from_db(first: date, last: date) -> str:
+    try:
+        async with SessionLocal() as db:
+            return render(await build(db, first, last))
     finally:
         await engine.dispose()
 
