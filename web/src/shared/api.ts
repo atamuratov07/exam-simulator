@@ -29,7 +29,7 @@ client.use({
 	},
 })
 
-// The schema documents only FastAPI's default error shape, so the body is read as untyped.
+// Our errors carry a code and FastAPI's 422 doesn't, so the body is read as untyped.
 export async function data<T>(
 	call: Promise<{ data?: T; error?: unknown; response: Response }>,
 ): Promise<T> {

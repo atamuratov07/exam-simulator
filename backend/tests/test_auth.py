@@ -80,7 +80,7 @@ async def test_requests_without_a_valid_session_get_401_with_a_code(
     bad = await client.post("/api/auth/telegram", json={"init_data": "hash=00"})
     assert (bad.status_code, bad.json()["code"]) == (401, "invalid_init_data")
     missing = await client.post("/api/auth/telegram", json={})
-    assert (missing.status_code, missing.json()["code"]) == (422, "invalid_request")
+    assert (missing.status_code, "detail" in missing.json()) == (422, True)
 
 
 async def test_dev_login_exists_only_when_enabled(

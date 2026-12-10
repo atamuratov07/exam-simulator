@@ -186,6 +186,12 @@ export interface components {
             /** Value */
             value: string | null;
         };
+        /** AttemptErrorOut */
+        AttemptErrorOut: {
+            code: components["schemas"]["ErrorCode"];
+            /** Message */
+            message: string;
+        };
         /** AttemptOut */
         AttemptOut: {
             /** Id */
@@ -235,6 +241,8 @@ export interface components {
             /** Platform */
             platform?: string | null;
         };
+        /** @enum {string} */
+        ErrorCode: "test_not_found" | "attempt_not_found" | "attempt_submitted" | "attempt_open" | "bad_answer";
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -500,6 +508,24 @@ export interface operations {
                     "application/json": components["schemas"]["AttemptOut"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -531,6 +557,24 @@ export interface operations {
                     "application/json": components["schemas"]["AttemptOut"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -559,6 +603,24 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -593,6 +655,33 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -624,6 +713,24 @@ export interface operations {
                     "application/json": components["schemas"]["AttemptOut"];
                 };
             };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -653,6 +760,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
                 };
             };
             /** @description Validation Error */

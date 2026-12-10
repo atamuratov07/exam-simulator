@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Literal, assert_never
+from typing import Annotated, Any, Literal, assert_never
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -20,6 +20,16 @@ from app.core.db import DB
 from app.core.errors import error_response
 from app.exams.images import media_url
 from app.exams.schemas import MAX_ANSWER, Names
+
+
+class AttemptErrorOut(BaseModel):
+    code: service.ErrorCode
+    message: str
+
+
+ERRORS: dict[int | str, dict[str, Any]] = {
+    status: {"model": AttemptErrorOut} for status in (404, 409)
+}
 
 router = APIRouter(prefix="/api")
 
@@ -106,7 +116,7 @@ def status(code: service.ErrorCode) -> int:
         case "attempt_submitted" | "attempt_open":
             return 409
         case "bad_answer":
-            return 422
+            return 400
 
 
 async def attempt_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -180,19 +190,23 @@ def attempt_out(view: service.AttemptView, now: datetime) -> AttemptOut:
     )
 
 
-@router.post("/tests/{test_id}/attempts")
+@router.post("/tests/{test_id}/attempts", responses=ERRORS)
 async def start_attempt(test_id: int, db: DB, user: CurrentUser) -> AttemptOut:
     now = utcnow()
     return attempt_out(await service.start(db, user.id, test_id, now), now)
 
 
-@router.get("/attempts/{attempt_id}")
+@router.get("/attempts/{attempt_id}", responses=ERRORS)
 async def get_attempt(attempt_id: int, db: DB, user: CurrentUser) -> AttemptOut:
     now = utcnow()
     return attempt_out(await service.get(db, user.id, attempt_id, now), now)
 
 
-@router.put("/attempts/{attempt_id}/answers", status_code=204)
+@router.put(
+    "/attempts/{attempt_id}/answers",
+    status_code=204,
+    responses=ERRORS | {400: {"model": AttemptErrorOut}},
+)
 async def save_answer(
     attempt_id: int, body: AnswerIn, db: DB, user: CurrentUser
 ) -> Response:
@@ -200,19 +214,19 @@ async def save_answer(
     return Response(status_code=204)
 
 
-@router.post("/attempts/{attempt_id}/submit")
+@router.post("/attempts/{attempt_id}/submit", responses=ERRORS)
 async def submit_attempt(attempt_id: int, db: DB, user: CurrentUser) -> AttemptOut:
     now = utcnow()
     return attempt_out(await service.submit(db, user.id, attempt_id, now), now)
 
 
-@router.delete("/attempts/{attempt_id}", status_code=204)
+@router.delete("/attempts/{attempt_id}", status_code=204, responses=ERRORS)
 async def discard_attempt(attempt_id: int, db: DB, user: CurrentUser) -> Response:
     await service.discard(db, user.id, attempt_id, utcnow())
     return Response(status_code=204)
 
 
-@router.get("/attempts/{attempt_id}/review")
+@router.get("/attempts/{attempt_id}/review", responses=ERRORS)
 async def review_attempt(attempt_id: int, db: DB, user: CurrentUser) -> ReviewOut:
     now = utcnow()
     review = await service.review(db, user.id, attempt_id, now)

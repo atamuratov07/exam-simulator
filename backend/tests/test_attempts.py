@@ -81,7 +81,7 @@ async def test_attempt_hides_answers_until_submitted_and_grades_every_kind(
         return response.status_code
 
     for unit, value in [("q02", "E"), ("q99", "A"), ("q05", "48000")]:
-        assert await save(unit, value) == 422
+        assert await save(unit, value) == 400
     assert await asyncio.gather(save("q04", "B"), save("q04", "D")) == [204, 204]
     for unit, value in [
         ("q01", "A"),
