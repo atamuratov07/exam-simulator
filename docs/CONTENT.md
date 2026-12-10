@@ -167,8 +167,13 @@ All values are written as strings in quotes when in doubt. The loader reads ever
 | `set`           | text                    | the same items, in any order                                      |
 | `text`          | text                    | it equals an accepted variant after normalisation                 |
 
-- **Numbers** accept a decimal comma or point, spaces as thousand separators, and the unit written or left out.
-- **Text** is normalised before comparing: lowercase, every apostrophe form (`'`, `ʻ`, `‘`, `’`, `ʼ`) turned into `'`, runs of spaces and hyphens collapsed, trailing punctuation removed.
+- **Letters** are saved in capitals; a letter beyond the question's options is refused.
+- **Numbers** accept a decimal comma or point, spaces as thousand separators, a typographic minus, `2` and `3` for `²` and `³`, and the unit written or left out. Any other unit makes the answer wrong.
+- **Times** accept `9:05`, `09:05` and `9.05`.
+- **Coordinates** accept `°`, `'` or `′` between the numbers, or only spaces (`42 30 E`), and a lowercase hemisphere letter.
+- **Sets** are typed with commas or semicolons between the items; spaces separate them too when no item contains a space. Each item is compared like text.
+- **Text** is normalised before comparing: lowercase, every apostrophe form (`'`, `ʻ`, `‘`, `’`, `ʼ`, a backtick, `′`) turned into `'`, runs of spaces collapsed, spaces around hyphens removed, trailing punctuation removed.
+- **Review** shows the expected answer as written in the file: a number with its tolerance and unit, a set joined with commas, the first `accept` variant for text.
 - **Typos** are not accepted yet. Whether to accept them, and from what length and edit distance, is decided from the accepted variants of real converted tests, by checking which thresholds would make two different correct answers or a `reject` entry match. Until then, missing spellings are added to `accept`.
 
 ## Checking a converted file

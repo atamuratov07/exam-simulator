@@ -2,13 +2,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, assert_never
 
-from sqlalchemy import delete, exists, select
+from pydantic import BaseModel
+from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exams.loader import LoadedTest
 from app.exams.models import Exam, Question, QuestionKind, Subject, Test, Topic
-from app.exams.schemas import Choices, Matching, SingleChoice, Written
+from app.exams.schemas import Choices, Language, Matching, Names, SingleChoice, Written
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,45 @@ class ImportResult:
     test_id: int
     created: bool
     questions: int
+
+
+class TestSummary(BaseModel):
+    __test__ = False  # not a pytest test class
+
+    id: int
+    exam: Names
+    subject: Names
+    title: str
+    language: Language
+    duration_minutes: int
+    question_count: int
+
+
+async def list_tests(db: AsyncSession) -> list[TestSummary]:
+    counts = (
+        select(Question.test_id, func.count().label("questions"))
+        .group_by(Question.test_id)
+        .subquery()
+    )
+    rows = await db.execute(
+        select(Test, Exam.name, Subject.name, counts.c.questions)
+        .join(Subject, Test.subject_id == Subject.id)
+        .join(Exam, Subject.exam_id == Exam.id)
+        .join(counts, counts.c.test_id == Test.id)
+        .order_by(Exam.slug, Subject.slug, Test.slug.desc())
+    )
+    return [
+        TestSummary(
+            id=test.id,
+            exam=Names.model_validate(exam),
+            subject=Names.model_validate(subject),
+            title=test.title,
+            language=test.language,
+            duration_minutes=test.duration_minutes,
+            question_count=questions,
+        )
+        for test, exam, subject, questions in rows
+    ]
 
 
 @dataclass(frozen=True)

@@ -12,6 +12,7 @@ EventName = Literal[
     "app_opened",
     "attempt_started",
     "attempt_submitted",
+    "attempt_discarded",
     "review_opened",
     "link_opened",
 ]

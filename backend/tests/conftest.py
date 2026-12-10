@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncIterator, Iterator
+from datetime import UTC, datetime
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -11,8 +12,10 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-from app.core.config import get_settings
+from app.core.config import ROOT_DIR, get_settings
 from app.core.db import get_db
+from app.exams.loader import load_test
+from app.exams.service import import_test
 from app.main import app
 from app.models import Base
 
@@ -75,3 +78,11 @@ async def client(engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
     ) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+async def test_id(db: AsyncSession) -> int:
+    loaded = load_test(ROOT_DIR / "content" / "example" / "geography" / "sample.yaml")
+    hashes = {path: f"hash-{i}" for i, path in enumerate(sorted(loaded.images))}
+    now = datetime(2026, 11, 1, tzinfo=UTC)
+    return (await import_test(db, loaded, hashes, now=now)).test_id

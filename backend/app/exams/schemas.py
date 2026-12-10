@@ -26,6 +26,7 @@ MAX_LABEL = 8
 MAX_FILE_BYTES = 1024 * 1024
 IMAGE_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
 MAX_IMAGE_SIDE = 1200
+MAX_ANSWER = 200  # characters a student may type into one written part
 
 Language = Literal["uz", "ru", "en", "kaa"]
 type Letter = Literal["A", "B", "C", "D", "E", "F"]

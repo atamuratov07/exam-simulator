@@ -1,10 +1,14 @@
 from fastapi import FastAPI
 from sqlalchemy import text
 
+from app.attempts.routes import attempt_error
+from app.attempts.routes import router as attempts_router
+from app.attempts.service import AttemptError
 from app.auth.routes import router as auth_router
 from app.core.db import DB
 from app.core.errors import add_error_handlers
 from app.core.logs import RequestLogMiddleware, configure_logging
+from app.exams.routes import router as exams_router
 from app.telegram.routes import router as telegram_router
 
 configure_logging()
@@ -12,8 +16,9 @@ configure_logging()
 app = FastAPI(title="exam-simulator")
 app.add_middleware(RequestLogMiddleware)
 add_error_handlers(app)
+app.add_exception_handler(AttemptError, attempt_error)
 
-for router in (auth_router, telegram_router):
+for router in (auth_router, exams_router, attempts_router, telegram_router):
     app.include_router(router)
 
 
