@@ -1,10 +1,12 @@
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
 from app.attempts.routes import attempt_error
 from app.attempts.routes import router as attempts_router
 from app.attempts.service import AttemptError
 from app.auth.routes import router as auth_router
+from app.core.config import get_settings
 from app.core.db import DB
 from app.core.errors import add_error_handlers
 from app.core.logs import RequestLogMiddleware, configure_logging
@@ -20,6 +22,12 @@ app.add_exception_handler(AttemptError, attempt_error)
 
 for router in (auth_router, exams_router, attempts_router, telegram_router):
     app.include_router(router)
+
+# nginx serves media in production.
+if get_settings().dev_fake_user:
+    app.mount(
+        "/media", StaticFiles(directory=get_settings().media_dir, check_dir=False)
+    )
 
 
 @app.get("/api/health")
