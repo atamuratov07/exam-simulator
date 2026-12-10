@@ -55,7 +55,15 @@ async def test_login_creates_the_user_once_and_keeps_the_first_source(
             "id": user.id,
             "first_name": "Aziza B",
             "language_code": "uz",
+            "language": None,
         }
+
+    headers = {"Authorization": f"Bearer {second}"}
+    for language, status in [("ru", 204), ("en", 422)]:
+        body = {"language": language}
+        response = await client.put("/api/me/language", json=body, headers=headers)
+        assert response.status_code == status
+    assert (await client.get("/api/me", headers=headers)).json()["language"] == "ru"
 
 
 async def test_requests_without_a_valid_session_get_401_with_a_code(

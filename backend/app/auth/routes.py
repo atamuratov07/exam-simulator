@@ -1,10 +1,11 @@
 from typing import Annotated
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
 from app.auth.deps import CurrentUser
-from app.auth.service import Profile, log_in
+from app.auth.models import InterfaceLanguage
+from app.auth.service import Profile, log_in, set_language
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.db import DB
@@ -27,6 +28,11 @@ class MeOut(BaseModel):
     id: int
     first_name: str
     language_code: str | None
+    language: InterfaceLanguage | None
+
+
+class LanguageIn(BaseModel):
+    language: InterfaceLanguage
 
 
 @router.post("/auth/dev")
@@ -50,5 +56,14 @@ async def dev_login(body: DevLoginIn, db: DB) -> SessionOut:
 @router.get("/me")
 async def me(user: CurrentUser) -> MeOut:
     return MeOut(
-        id=user.id, first_name=user.first_name, language_code=user.language_code
+        id=user.id,
+        first_name=user.first_name,
+        language_code=user.language_code,
+        language=user.language,
     )
+
+
+@router.put("/me/language", status_code=204)
+async def choose_language(body: LanguageIn, db: DB, user: CurrentUser) -> Response:
+    await set_language(db, user, body.language)
+    return Response(status_code=204)

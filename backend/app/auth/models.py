@@ -13,16 +13,26 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.base import Base
 
 Provider = Literal["telegram", "dev"]
+InterfaceLanguage = Literal["uz", "ru"]
 
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            "language IN ({})".format(
+                ", ".join(f"'{lang}'" for lang in get_args(InterfaceLanguage))
+            ),
+            name="known_language",
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     first_name: Mapped[str] = mapped_column(String(64))
     last_name: Mapped[str | None] = mapped_column(String(64))
     username: Mapped[str | None] = mapped_column(String(64))
     language_code: Mapped[str | None] = mapped_column(String(16))
+    language: Mapped[InterfaceLanguage | None] = mapped_column(String(2))
     start_param: Mapped[str | None] = mapped_column(String(512))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 

@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth.models import Identity, Provider, User, UserSession
+from app.auth.models import Identity, InterfaceLanguage, Provider, User, UserSession
 from app.events.service import record
 
 SESSION_LENGTH = timedelta(hours=24)
@@ -72,6 +72,13 @@ async def log_in(
     token = await _issue_session(db, user.id, now)
     await db.commit()
     return token
+
+
+async def set_language(
+    db: AsyncSession, user: User, language: InterfaceLanguage
+) -> None:
+    user.language = language
+    await db.commit()
 
 
 async def _issue_session(db: AsyncSession, user_id: int, now: datetime) -> str:
