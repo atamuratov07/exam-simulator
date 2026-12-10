@@ -49,20 +49,30 @@ async def test_attempt_hides_answers_until_submitted_and_grades_every_kind(
     _, me = await student(db, "aziza")
     _, other = await student(db, "bobur")
     [listed] = (await client.get("/api/tests", headers=me)).json()
-    assert (listed["id"], listed["question_count"], listed["exam"]["uz"]) == (
-        test_id,
-        8,
-        "Namunaviy imtihon",
-    )
+    assert (
+        listed["id"],
+        listed["question_count"],
+        listed["exam"]["uz"],
+        listed["source"],
+    ) == (test_id, 8, "Namunaviy imtihon", "Exam Simulator")
 
     starts = await asyncio.gather(
         *(client.post(f"/api/tests/{test_id}/attempts", headers=me) for _ in range(2))
     )
     assert [r.status_code for r in starts] == [200, 200]
-    attempt = starts[0].json()
-    assert starts[1].json()["id"] == attempt["id"]
+    started = starts[0].json()
+    attempt = started["attempt"]
+    assert starts[1].json()["attempt"]["id"] == attempt["id"]
+    assert attempt["state"] == "open" and attempt["test"] == {
+        "title": "Sample test",
+        "subject": {"uz": "Geografiya", "ru": "География"},
+        "source": "Exam Simulator",
+        "language": "en",
+        "duration_minutes": 30,
+        "scoring": {"method": "per_item"},
+    }
     url = f"/api/attempts/{attempt['id']}"
-    questions = attempt["questions"]
+    questions = started["questions"]
     assert [q["slug"] for q in questions] == [f"q0{i}" for i in range(1, 9)]
     assert keys(questions).isdisjoint({"answer", "accept", "reject", "solution"})
     assert questions[1]["image"] == "/media/hash-0.webp"
@@ -70,7 +80,6 @@ async def test_attempt_hides_answers_until_submitted_and_grades_every_kind(
     assert questions[6]["option_count"] == 3 and questions[6]["options"] is None
     assert questions[0]["unit"] == "q01"
     assert [p["unit"] for p in questions[4]["parts"]] == ["q05.a", "q05.b"]
-    assert attempt["max_score"] == 10
     assert (await client.get(f"{url}/review", headers=me)).json()["code"] == (
         "attempt_open"
     )
@@ -109,9 +118,17 @@ async def test_attempt_hides_answers_until_submitted_and_grades_every_kind(
     )
     assert response.json()["code"] == "attempt_not_found"
 
-    submitted = (await client.post(f"{url}/submit", headers=me)).json()
-    assert (submitted["score"], submitted["max_score"]) == (7, 10)
-    assert (await client.post(f"{url}/submit", headers=me)).json()["score"] == 7
+    submitted = (await client.post(f"{url}/submit", headers=me)).json()["attempt"]
+    assert (submitted["state"], submitted["score"], submitted["max_score"]) == (
+        "submitted",
+        7,
+        10,
+    )
+    again = (await client.post(f"{url}/submit", headers=me)).json()["attempt"]
+    assert again["score"] == 7
+    [mine] = (await client.get("/api/attempts", headers=me)).json()["attempts"]
+    assert mine == submitted
+    assert (await client.get("/api/attempts", headers=other)).json()["attempts"] == []
     assert (await save("q07", "C")) == 409
     assert (await client.delete(url, headers=me)).status_code == 409
 
@@ -164,8 +181,10 @@ async def test_deadline_accepts_saves_for_the_grace_period_then_submits_lazily(
     third = (await service.start(db, user_id, test_id, later)).attempt
     assert third.id not in {first.id, second.id}
     assert second.submitted_at == second.deadline_at
-    lazily = await service.get(db, user_id, third.id, later + timedelta(days=1))
-    assert lazily.attempt.submitted_at == third.deadline_at
+    listed = await service.list_attempts(db, user_id, later + timedelta(days=1))
+    assert [a.attempt.id for a in listed] == [third.id, second.id, first.id]
+    assert [a.max_score for a in listed] == [10, 10, 10]
+    assert third.submitted_at == third.deadline_at
 
     submitted = await events(db, "attempt_submitted")
     assert [(e["auto"], e["seconds"], e["score"]) for e in submitted] == [

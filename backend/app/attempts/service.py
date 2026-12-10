@@ -2,14 +2,15 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, assert_never, cast
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from app.attempts.grading import accepts, expected, is_correct, max_score, score
 from app.attempts.models import Attempt, AttemptAnswer
-from app.attempts.schemas import AttemptCopy, Result
+from app.attempts.schemas import AttemptCopy, Result, TestCopy
 from app.events.service import record
 from app.exams.models import Exam, Question, Subject, Test, Topic
 
@@ -40,6 +41,13 @@ class AttemptView:
     answers: dict[str, AttemptAnswer]
     max_score: int
     seconds: int | None
+
+
+@dataclass(frozen=True)
+class Listed:
+    attempt: Attempt
+    test: TestCopy
+    max_score: int
 
 
 @dataclass(frozen=True)
@@ -190,7 +198,7 @@ async def create(
 async def copy_test(db: AsyncSession, test_id: int) -> AttemptCopy:
     row = (
         await db.execute(
-            select(Test, Subject.slug, Exam.slug)
+            select(Test, Subject.slug, Subject.name, Exam.slug)
             .join(Subject, Test.subject_id == Subject.id)
             .join(Exam, Subject.exam_id == Exam.id)
             .where(Test.id == test_id)
@@ -198,7 +206,7 @@ async def copy_test(db: AsyncSession, test_id: int) -> AttemptCopy:
     ).one_or_none()
     if row is None:
         raise AttemptError("test_not_found", "Test not found")
-    test, subject, exam = row
+    test, subject, subject_name, exam = row
     rows = await db.execute(
         select(Question, Topic.slug, Topic.name)
         .join(Topic, Question.topic_id == Topic.id)
@@ -219,7 +227,9 @@ async def copy_test(db: AsyncSession, test_id: int) -> AttemptCopy:
                 "exam": exam,
                 "subject": subject,
                 "slug": test.slug,
+                "subject_name": subject_name,
                 "title": test.title,
+                "source": test.source,
                 "language": test.language,
                 "duration_minutes": test.duration_minutes,
                 "scoring": test.scoring,
@@ -320,6 +330,33 @@ async def submit(
         await close(db, attempt, now)
     await db.commit()
     return await view(db, attempt)
+
+
+async def list_attempts(db: AsyncSession, user_id: int, now: datetime) -> list[Listed]:
+    expired = await db.scalars(
+        select(Attempt.id).where(
+            Attempt.user_id == user_id,
+            Attempt.submitted_at.is_(None),
+            Attempt.deadline_at < now - SAVE_GRACE,
+        )
+    )
+    for attempt_id in expired.all():
+        await attempt_of(db, user_id, attempt_id, now)
+    await db.commit()
+
+    key = func.jsonb_object_keys(Attempt.content["keys"]).column_valued("unit")
+    units = select(func.array_agg(key)).scalar_subquery()
+    rows = await db.execute(
+        select(Attempt, Attempt.content["test"], units)
+        .options(defer(Attempt.content))
+        .where(Attempt.user_id == user_id)
+        .order_by(Attempt.started_at.desc())
+    )
+    listed: list[Listed] = []
+    for attempt, test, attempt_units in rows:
+        copy = TestCopy.model_validate(test)
+        listed.append(Listed(attempt, copy, max_score(copy.scoring, attempt_units)))
+    return listed
 
 
 async def discard(

@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Attempts */
+        get: operations["list_attempts_api_attempts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tests/{test_id}/attempts": {
         parameters: {
             query?: never;
@@ -192,34 +209,24 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** AttemptOut */
-        AttemptOut: {
-            /** Id */
-            id: number;
-            test: components["schemas"]["AttemptTest"];
-            /**
-             * Started At
-             * Format: date-time
-             */
-            started_at: string;
-            /**
-             * Deadline At
-             * Format: date-time
-             */
-            deadline_at: string;
+        /** AttemptListOut */
+        AttemptListOut: {
             /**
              * Now
              * Format: date-time
              */
             now: string;
-            /** Submitted At */
-            submitted_at: string | null;
-            /** Seconds */
-            seconds: number | null;
-            /** Score */
-            score: number | null;
-            /** Max Score */
-            max_score: number;
+            /** Attempts */
+            attempts: components["schemas"]["AttemptState"][];
+        };
+        /** AttemptOut */
+        AttemptOut: {
+            attempt: components["schemas"]["AttemptState"];
+            /**
+             * Now
+             * Format: date-time
+             */
+            now: string;
             /** Questions */
             questions: components["schemas"]["QuestionOut"][];
             /** Answers */
@@ -227,14 +234,22 @@ export interface components {
                 [key: string]: string;
             };
         };
+        AttemptState: components["schemas"]["OpenAttempt"] | components["schemas"]["SubmittedAttempt"];
         /** AttemptTest */
         AttemptTest: {
             /** Title */
             title: string;
-            /** Language */
-            language: string;
+            subject: components["schemas"]["Names"];
+            /** Source */
+            source: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "uz" | "ru" | "en" | "kaa";
             /** Duration Minutes */
             duration_minutes: number;
+            scoring: components["schemas"]["ScoringOut"];
         };
         /** DevLoginIn */
         DevLoginIn: {
@@ -290,6 +305,29 @@ export interface components {
             /** Ru */
             ru: string;
         };
+        /** OpenAttempt */
+        OpenAttempt: {
+            /** Id */
+            id: number;
+            /** Test Id */
+            test_id: number | null;
+            test: components["schemas"]["AttemptTest"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Deadline At
+             * Format: date-time
+             */
+            deadline_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "open";
+        };
         /** PartOut */
         PartOut: {
             /** Unit */
@@ -315,13 +353,23 @@ export interface components {
         };
         /** ReviewOut */
         ReviewOut: {
-            attempt: components["schemas"]["AttemptOut"];
+            attempt: components["schemas"]["SubmittedAttempt"];
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
             /** Topics */
             topics: {
                 [key: string]: components["schemas"]["Names"];
             };
             /** Results */
             results: components["schemas"]["Result"][];
+        };
+        /** PerItemOut */
+        ScoringOut: {
+            /**
+             * Method
+             * @constant
+             */
+            method: "per_item";
         };
         /** SessionOut */
         SessionOut: {
@@ -350,6 +398,40 @@ export interface components {
             /** Option Count */
             option_count: number;
         };
+        /** SubmittedAttempt */
+        SubmittedAttempt: {
+            /** Id */
+            id: number;
+            /** Test Id */
+            test_id: number | null;
+            test: components["schemas"]["AttemptTest"];
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Deadline At
+             * Format: date-time
+             */
+            deadline_at: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "submitted";
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Seconds */
+            seconds: number;
+            /** Score */
+            score: number;
+            /** Max Score */
+            max_score: number;
+        };
         /** TelegramLoginIn */
         TelegramLoginIn: {
             /** Init Data */
@@ -365,6 +447,8 @@ export interface components {
             subject: components["schemas"]["Names"];
             /** Title */
             title: string;
+            /** Source */
+            source: string | null;
             /**
              * Language
              * @enum {string}
@@ -484,6 +568,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TestSummary"][];
+                };
+            };
+        };
+    };
+    list_attempts_api_attempts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptListOut"];
                 };
             };
         };

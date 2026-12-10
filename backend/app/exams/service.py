@@ -26,6 +26,7 @@ class TestSummary(BaseModel):
     exam: Names
     subject: Names
     title: str
+    source: str | None
     language: Language
     duration_minutes: int
     question_count: int
@@ -50,6 +51,7 @@ async def list_tests(db: AsyncSession) -> list[TestSummary]:
             exam=Names.model_validate(exam),
             subject=Names.model_validate(subject),
             title=test.title,
+            source=test.source,
             language=test.language,
             duration_minutes=test.duration_minutes,
             question_count=questions,

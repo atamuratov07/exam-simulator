@@ -6,12 +6,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from app.attempts import service
+from app.attempts.models import Attempt
 from app.attempts.schemas import (
     MAX_UNIT,
     Matching,
     Result,
     Shown,
     SingleChoice,
+    TestCopy,
     Written,
 )
 from app.auth.deps import CurrentUser
@@ -19,7 +21,7 @@ from app.core.base import utcnow
 from app.core.db import DB
 from app.core.errors import error_response
 from app.exams.images import media_url
-from app.exams.schemas import MAX_ANSWER, Names
+from app.exams.schemas import MAX_ANSWER, Language, Names, PerItem, Scoring
 
 
 class AttemptErrorOut(BaseModel):
@@ -34,10 +36,20 @@ ERRORS: dict[int | str, dict[str, Any]] = {
 router = APIRouter(prefix="/api")
 
 
+class PerItemOut(BaseModel):
+    method: Literal["per_item"]
+
+
+type ScoringOut = PerItemOut
+
+
 class AttemptTest(BaseModel):
     title: str
-    language: str
+    subject: Names
+    source: str | None
+    language: Language
     duration_minutes: int
+    scoring: ScoringOut
 
 
 class SingleChoiceOut(BaseModel):
@@ -84,22 +96,46 @@ type QuestionOut = Annotated[
 ]
 
 
-class AttemptOut(BaseModel):
+class AttemptBase(BaseModel):
     id: int
+    test_id: int | None
     test: AttemptTest
     started_at: datetime
     deadline_at: datetime
-    now: datetime
-    submitted_at: datetime | None
-    seconds: int | None
-    score: int | None
+
+
+class OpenAttempt(AttemptBase):
+    state: Literal["open"]
+
+
+class SubmittedAttempt(AttemptBase):
+    state: Literal["submitted"]
+    submitted_at: datetime
+    seconds: int
+    score: int
     max_score: int
+
+
+type AttemptState = Annotated[
+    OpenAttempt | SubmittedAttempt, Field(discriminator="state")
+]
+
+
+class AttemptOut(BaseModel):
+    attempt: AttemptState
+    now: datetime
     questions: list[QuestionOut]
     answers: dict[str, str]
 
 
+class AttemptListOut(BaseModel):
+    now: datetime
+    attempts: list[AttemptState]
+
+
 class ReviewOut(BaseModel):
-    attempt: AttemptOut
+    attempt: SubmittedAttempt
+    questions: list[QuestionOut]
     topics: dict[str, Names]
     results: list[Result]
 
@@ -167,26 +203,76 @@ def question_out(q: Shown) -> QuestionOut:
             assert_never(q)
 
 
-def attempt_out(view: service.AttemptView, now: datetime) -> AttemptOut:
-    attempt, test = view.attempt, view.copy.test
-    return AttemptOut(
+def scoring_out(scoring: Scoring) -> ScoringOut:
+    match scoring:
+        case PerItem():
+            return PerItemOut(method=scoring.method)
+        case _:
+            assert_never(scoring)
+
+
+def attempt_test(test: TestCopy) -> AttemptTest:
+    return AttemptTest(
+        title=test.title,
+        subject=test.subject_name,
+        source=test.source,
+        language=test.language,
+        duration_minutes=test.duration_minutes,
+        scoring=scoring_out(test.scoring),
+    )
+
+
+def submitted_attempt(
+    attempt: Attempt, test: TestCopy, max_score: int
+) -> SubmittedAttempt:
+    assert attempt.submitted_at is not None and attempt.score is not None
+    seconds = service.seconds_taken(attempt)
+    assert seconds is not None
+    return SubmittedAttempt(
+        state="submitted",
         id=attempt.id,
-        test=AttemptTest(
-            title=test.title,
-            language=test.language,
-            duration_minutes=test.duration_minutes,
-        ),
+        test_id=attempt.test_id,
+        test=attempt_test(test),
         started_at=attempt.started_at,
         deadline_at=attempt.deadline_at,
-        now=now,
         submitted_at=attempt.submitted_at,
-        seconds=view.seconds,
+        seconds=seconds,
         score=attempt.score,
-        max_score=view.max_score,
+        max_score=max_score,
+    )
+
+
+def attempt_state(attempt: Attempt, test: TestCopy, max_score: int) -> AttemptState:
+    if attempt.submitted_at is not None:
+        return submitted_attempt(attempt, test, max_score)
+    return OpenAttempt(
+        state="open",
+        id=attempt.id,
+        test_id=attempt.test_id,
+        test=attempt_test(test),
+        started_at=attempt.started_at,
+        deadline_at=attempt.deadline_at,
+    )
+
+
+def attempt_out(view: service.AttemptView, now: datetime) -> AttemptOut:
+    return AttemptOut(
+        attempt=attempt_state(view.attempt, view.copy.test, view.max_score),
+        now=now,
         questions=[question_out(q) for q in view.copy.questions],
         answers={
             unit: a.value for unit, a in view.answers.items() if a.value is not None
         },
+    )
+
+
+@router.get("/attempts")
+async def list_attempts(db: DB, user: CurrentUser) -> AttemptListOut:
+    now = utcnow()
+    listed = await service.list_attempts(db, user.id, now)
+    return AttemptListOut(
+        now=now,
+        attempts=[attempt_state(a.attempt, a.test, a.max_score) for a in listed],
     )
 
 
@@ -228,10 +314,11 @@ async def discard_attempt(attempt_id: int, db: DB, user: CurrentUser) -> Respons
 
 @router.get("/attempts/{attempt_id}/review", responses=ERRORS)
 async def review_attempt(attempt_id: int, db: DB, user: CurrentUser) -> ReviewOut:
-    now = utcnow()
-    review = await service.review(db, user.id, attempt_id, now)
+    review = await service.review(db, user.id, attempt_id, utcnow())
+    view = review.view
     return ReviewOut(
-        attempt=attempt_out(review.view, now),
-        topics=review.view.copy.topics,
+        attempt=submitted_attempt(view.attempt, view.copy.test, view.max_score),
+        questions=[question_out(q) for q in view.copy.questions],
+        topics=view.copy.topics,
         results=review.results,
     )

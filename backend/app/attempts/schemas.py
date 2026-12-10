@@ -29,7 +29,9 @@ class TestCopy(BaseModel):
     exam: str
     subject: str
     slug: str
+    subject_name: Names
     title: str
+    source: str | None
     language: Language
     duration_minutes: int
     scoring: Scoring
