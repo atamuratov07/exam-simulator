@@ -9,11 +9,17 @@ from app.auth.routes import router as auth_router
 from app.core.config import get_settings
 from app.core.db import DB
 from app.core.errors import add_error_handlers
-from app.core.logs import RequestLogMiddleware, configure_logging
+from app.core.logs import RequestLogMiddleware, configure_logging, configure_sentry
 from app.exams.routes import router as exams_router
 from app.telegram.routes import router as telegram_router
 
 configure_logging()
+settings = get_settings()
+if settings.sentry_dsn:
+    configure_sentry(
+        settings.sentry_dsn.get_secret_value(),
+        "development" if settings.dev_fake_user else "production",
+    )
 
 app = FastAPI(title="exam-simulator")
 app.add_middleware(RequestLogMiddleware)

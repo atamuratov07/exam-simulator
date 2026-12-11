@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
+import sentry_sdk
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -33,6 +34,7 @@ def bind_user(user_id: int) -> None:
     context = _request.get()
     if context is not None:
         context.user_id = user_id
+    sentry_sdk.set_user({"id": user_id})
 
 
 class JsonFormatter(logging.Formatter):
@@ -70,6 +72,22 @@ def configure_logging() -> None:
     logging.getLogger("uvicorn.access").disabled = True
 
 
+def configure_sentry(dsn: str, environment: str) -> None:
+    sentry_sdk.init(
+        dsn=dsn,
+        environment=environment,
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_headers": {"request": {"mode": "allowlist", "terms": ["user-agent"]}},
+            "http_bodies": [],
+            "url_query_params": {"mode": "off"},
+            "database_query_data": False,
+            "stack_frame_variables": False,
+        },
+    )
+
+
 class RequestLogMiddleware:
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -84,6 +102,7 @@ class RequestLogMiddleware:
             incoming if REQUEST_ID.fullmatch(incoming) else uuid4().hex
         )
         token = _request.set(context)
+        sentry_sdk.set_tag("request_id", context.request_id)
         started = time.perf_counter()
         status = 500
         response_started = False
@@ -103,6 +122,7 @@ class RequestLogMiddleware:
             error = e
             if response_started:
                 raise
+            sentry_sdk.capture_exception(e)
             failure = JSONResponse(
                 {"code": "internal_error", "message": "Internal server error"},
                 status_code=500,
