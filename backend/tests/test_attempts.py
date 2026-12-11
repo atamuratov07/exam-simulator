@@ -75,7 +75,11 @@ async def test_attempt_hides_answers_until_submitted_and_grades_every_kind(
     questions = started["questions"]
     assert [q["slug"] for q in questions] == [f"q0{i}" for i in range(1, 9)]
     assert keys(questions).isdisjoint({"answer", "accept", "reject", "solution"})
-    assert questions[1]["image"] == "/media/hash-0.webp"
+    assert questions[1]["image"] == {
+        "url": "/media/hash-0.webp",
+        "width": 800,
+        "height": 600,
+    }
     assert questions[2]["group"] == "climate-belts"
     assert questions[6]["option_count"] == 3 and questions[6]["options"] is None
     assert questions[0]["unit"] == "q01"

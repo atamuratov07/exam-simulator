@@ -7,6 +7,7 @@ from sqlalchemy import delete, exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.exams.images import StoredImage
 from app.exams.loader import LoadedTest
 from app.exams.models import Exam, Question, QuestionKind, Subject, Test, Topic
 from app.exams.schemas import Choices, Language, Matching, Names, SingleChoice, Written
@@ -70,9 +71,12 @@ class QuestionRow:
     key: dict[str, Any]
 
 
-# `images` maps each image path as written in the file to its hash in the media folder.
 async def import_test(
-    db: AsyncSession, loaded: LoadedTest, images: dict[str, str], *, now: datetime
+    db: AsyncSession,
+    loaded: LoadedTest,
+    images: dict[str, StoredImage],
+    *,
+    now: datetime,
 ) -> ImportResult:
     test = loaded.test
 
@@ -168,9 +172,11 @@ async def upsert(
     return (await db.execute(statement)).scalar_one()
 
 
-def question_rows(loaded: LoadedTest, images: dict[str, str]) -> list[QuestionRow]:
-    def image(path: str | None) -> str | None:
-        return None if path is None else images[path]
+def question_rows(
+    loaded: LoadedTest, images: dict[str, StoredImage]
+) -> list[QuestionRow]:
+    def image(path: str | None) -> dict[str, Any] | None:
+        return None if path is None else images[path].model_dump()
 
     rows: list[QuestionRow] = []
     for item in loaded.test.items:

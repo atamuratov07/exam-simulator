@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageOps
+from pydantic import BaseModel
 
 from app.exams.schemas import MAX_IMAGE_SIDE
 
@@ -14,9 +15,15 @@ LOSSY_QUALITY = 90
 LOSSLESS_MAX_RATIO = 2
 
 
+class StoredImage(BaseModel):
+    hash: str
+    width: int
+    height: int
+
+
 @dataclass(frozen=True)
 class ConvertedImage:
-    hash: str
+    stored: StoredImage
     data: bytes
 
 
@@ -30,7 +37,10 @@ def convert(path: Path) -> ConvertedImage:
     lossless = encode(image, lossless=True)
     lossy = encode(image, lossless=False)
     data = lossless if len(lossless) <= LOSSLESS_MAX_RATIO * len(lossy) else lossy
-    return ConvertedImage(hashlib.sha256(data).hexdigest(), data)
+    hash = hashlib.sha256(data).hexdigest()
+    return ConvertedImage(
+        StoredImage(hash=hash, width=image.width, height=image.height), data
+    )
 
 
 def encode(image: Image.Image, *, lossless: bool) -> bytes:
@@ -40,7 +50,7 @@ def encode(image: Image.Image, *, lossless: bool) -> bytes:
 
 
 def save(media_dir: Path, image: ConvertedImage) -> bool:  # True when the file is new
-    target = media_dir / f"{image.hash}.webp"
+    target = media_dir / f"{image.stored.hash}.webp"
     if target.exists():
         return False
     media_dir.mkdir(parents=True, exist_ok=True)

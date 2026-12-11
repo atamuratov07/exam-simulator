@@ -52,13 +52,19 @@ class AttemptTest(BaseModel):
     scoring: ScoringOut
 
 
+class ImageOut(BaseModel):
+    url: str
+    width: int
+    height: int
+
+
 class SingleChoiceOut(BaseModel):
     kind: Literal["single_choice"]
     slug: str
     unit: str
     topic: str
     prompt: str | None
-    image: str | None
+    image: ImageOut | None
     options: list[str] | None
     option_count: int
 
@@ -71,7 +77,7 @@ class MatchingOut(BaseModel):
     group: str
     intro: str | None
     prompt: str
-    image: str | None
+    image: ImageOut | None
     options: list[str] | None
     option_count: int
 
@@ -87,7 +93,7 @@ class WrittenOut(BaseModel):
     slug: str
     topic: str
     prompt: str | None
-    image: str | None
+    image: ImageOut | None
     parts: list[PartOut]
 
 
@@ -161,7 +167,13 @@ async def attempt_error(_request: Request, exc: Exception) -> JSONResponse:
 
 
 def question_out(q: Shown) -> QuestionOut:
-    image = None if q.image is None else media_url(q.image)
+    image = (
+        None
+        if q.image is None
+        else ImageOut(
+            url=media_url(q.image.hash), width=q.image.width, height=q.image.height
+        )
+    )
     match q:
         case SingleChoice():
             return SingleChoiceOut(

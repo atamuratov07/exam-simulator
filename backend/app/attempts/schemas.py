@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.exams.images import StoredImage
 from app.exams.schemas import (
     MAX_LABEL,
     MAX_SLUG,
@@ -44,7 +45,7 @@ class TestCopy(BaseModel):
 class ShownQuestion(BaseModel):
     slug: str
     topic: str
-    image: str | None
+    image: StoredImage | None
 
 
 class ShownChoices(ShownQuestion):

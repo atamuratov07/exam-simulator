@@ -46,7 +46,10 @@ async def test_reimporting_replaces_questions_and_drops_unused_topics(
     other = folder / "other.yaml"
     other.write_text(sample.read_text().replace("slug: sample", "slug: other"))
     loaded = load_test(sample)
-    hashes = {path: f"hash-{i}" for i, path in enumerate(loaded.images)}
+    hashes = {
+        path: images.StoredImage(hash=f"hash-{i}", width=800, height=600)
+        for i, path in enumerate(loaded.images)
+    }
     await import_test(db, load_test(other), hashes, now=NOW)
 
     first = await import_test(db, loaded, hashes, now=NOW)
@@ -63,7 +66,7 @@ async def test_reimporting_replaces_questions_and_drops_unused_topics(
     matching = [r for r in rows if r.kind == "matching"]
     assert [r.group_slug for r in matching] == ["climate-belts"] * 2
     assert matching[0].content["options"] == matching[1].content["options"]
-    assert rows[1].content["image"] == hashes["sample/q02.png"]
+    assert rows[1].content["image"] == hashes["sample/q02.png"].model_dump()
     # What students see before submitting never holds an answer or a solution.
     hidden = {"answer", "accept", "value", "solution"}
     assert all(keys(r.content).isdisjoint(hidden) for r in rows)
@@ -107,10 +110,11 @@ def test_images_are_shrunk_encoded_by_kind_and_named_by_content(tmp_path: Path) 
     flat, noisy = images.convert(drawing), images.convert(photo)
 
     assert Image.open(io.BytesIO(flat.data)).size == (1200, 600)
+    assert (flat.stored.width, flat.stored.height) == (1200, 600)
     assert flat.data[12:16] == b"VP8L"  # lossless
     assert noisy.data[12:16] == b"VP8 "  # lossy
     assert images.convert(drawing) == flat
     media = tmp_path / "media"
     assert images.save(media, flat)
     assert not images.save(media, flat)
-    assert [p.name for p in media.iterdir()] == [f"{flat.hash}.webp"]
+    assert [p.name for p in media.iterdir()] == [f"{flat.stored.hash}.webp"]

@@ -65,18 +65,18 @@ def main(argv: Sequence[str] | None = None) -> int:
             # Images go first: they are named by content, so a failed import leaves only
             # files that the next run reuses.
             media_dir = get_settings().media_dir
-            hashes: dict[str, str] = {}
+            stored: dict[str, images.StoredImage] = {}
             new = 0
             for written, path in loaded.images.items():
                 image = images.convert(path)
                 new += images.save(media_dir, image)
-                hashes[written] = image.hash
-            result = asyncio.run(import_into_db(loaded, hashes))
+                stored[written] = image.stored
+            result = asyncio.run(import_into_db(loaded, stored))
             test = loaded.test
             action = "added" if result.created else "updated"
             print(
                 f"{action} {test.exam}/{test.subject}/{test.slug}: {result.questions} questions, "
-                f"{len(hashes)} images ({new} new)"
+                f"{len(stored)} images ({new} new)"
             )
 
         case "report":
@@ -99,10 +99,12 @@ def load(file: Path) -> LoadedTest | None:
         return None
 
 
-async def import_into_db(loaded: LoadedTest, hashes: dict[str, str]) -> ImportResult:
+async def import_into_db(
+    loaded: LoadedTest, stored: dict[str, images.StoredImage]
+) -> ImportResult:
     try:
         async with SessionLocal() as db:
-            return await import_test(db, loaded, hashes, now=utcnow())
+            return await import_test(db, loaded, stored, now=utcnow())
     finally:
         await engine.dispose()
 

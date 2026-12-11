@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import (
 
 from app.core.config import ROOT_DIR, get_settings
 from app.core.db import get_db
+from app.exams.images import StoredImage
 from app.exams.loader import load_test
 from app.exams.service import import_test
 from app.main import app
@@ -83,6 +84,9 @@ async def client(engine: AsyncEngine) -> AsyncIterator[AsyncClient]:
 @pytest.fixture
 async def test_id(db: AsyncSession) -> int:
     loaded = load_test(ROOT_DIR / "content" / "example" / "geography" / "sample.yaml")
-    hashes = {path: f"hash-{i}" for i, path in enumerate(sorted(loaded.images))}
+    stored = {
+        path: StoredImage(hash=f"hash-{i}", width=800, height=600)
+        for i, path in enumerate(sorted(loaded.images))
+    }
     now = datetime(2026, 11, 1, tzinfo=UTC)
-    return (await import_test(db, loaded, hashes, now=now)).test_id
+    return (await import_test(db, loaded, stored, now=now)).test_id

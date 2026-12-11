@@ -280,6 +280,15 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ImageOut */
+        ImageOut: {
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+            /** Height */
+            height: number;
+        };
         /** LanguageIn */
         LanguageIn: {
             /**
@@ -307,8 +316,7 @@ export interface components {
             intro: string | null;
             /** Prompt */
             prompt: string;
-            /** Image */
-            image: string | null;
+            image: components["schemas"]["ImageOut"] | null;
             /** Options */
             options: string[] | null;
             /** Option Count */
@@ -418,8 +426,7 @@ export interface components {
             topic: string;
             /** Prompt */
             prompt: string | null;
-            /** Image */
-            image: string | null;
+            image: components["schemas"]["ImageOut"] | null;
             /** Options */
             options: string[] | null;
             /** Option Count */
@@ -512,8 +519,7 @@ export interface components {
             topic: string;
             /** Prompt */
             prompt: string | null;
-            /** Image */
-            image: string | null;
+            image: components["schemas"]["ImageOut"] | null;
             /** Parts */
             parts: components["schemas"]["PartOut"][];
         };
