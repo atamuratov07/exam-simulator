@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
 
-import { ApiError, client, data, setToken } from '../../shared/api'
-import type { Launch } from '../../shared/telegram'
+import type { components } from '@/api/schema'
+import { ApiError, client, data, setToken } from '@/shared/api'
+import { setLanguage } from '@/shared/i18n'
+import type { Launch } from '@/shared/telegram'
 
-async function logIn(launch: Launch) {
+export type Me = components['schemas']['MeOut']
+
+async function logIn(launch: Launch): Promise<Me> {
 	const session = await data(
 		launch.insideTelegram
 			? client.POST('/api/auth/telegram', {
@@ -14,7 +18,9 @@ async function logIn(launch: Launch) {
 				}),
 	)
 	setToken(session.token)
-	return data(client.GET('/api/me'))
+	const me = await data(client.GET('/api/me'))
+	if (me.language !== null) setLanguage(me.language)
+	return me
 }
 
 export function useSession(launch: Launch) {

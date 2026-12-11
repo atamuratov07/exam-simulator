@@ -6,12 +6,11 @@ import { createRoot } from 'react-dom/client'
 
 import { App } from './App'
 import './index.css'
-import { language, setLanguage } from './shared/i18n'
+import { detectLanguage, setLanguage } from './shared/i18n'
 import { startTelegram } from './shared/telegram'
 
 const launch = startTelegram()
-setLanguage(launch.languageCode)
-document.documentElement.lang = language()
+setLanguage(detectLanguage(launch.languageCode))
 
 createRoot(document.getElementById('root')!).render(
 	<StrictMode>

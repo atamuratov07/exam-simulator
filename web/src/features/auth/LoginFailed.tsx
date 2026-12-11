@@ -1,4 +1,6 @@
-import { catalog } from '../../shared/i18n'
+import { catalog } from '@/shared/i18n'
+import { Spinner } from '@/shared/Loading'
+import { Button } from '@/shared/ui/button'
 
 const t = catalog({
 	uz: {
@@ -11,17 +13,20 @@ const t = catalog({
 	},
 })
 
-export function LoginFailed({ onRetry }: { onRetry: () => void }) {
+export function LoginFailed({
+	retrying,
+	onRetry,
+}: {
+	retrying: boolean
+	onRetry: () => void
+}) {
 	return (
 		<main className='flex min-h-dvh flex-col items-center justify-center gap-6 px-6 text-center'>
 			<p className='text-lg'>{t('message')}</p>
-			<button
-				type='button'
-				onClick={onRetry}
-				className='rounded-xl bg-button px-6 py-3 font-medium text-button-text shadow-sm transition active:scale-95 active:opacity-80'
-			>
+			<Button size='lg' disabled={retrying} onClick={onRetry}>
+				{retrying && <Spinner />}
 				{t('retry')}
-			</button>
+			</Button>
 		</main>
 	)
 }
