@@ -8,7 +8,7 @@ How the code is organised and the rules it follows. The test format, answer kind
 backend/     FastAPI app, Alembic migrations, tests
 web/         React Mini App
 content/     test files, topic lists and images (not in git except example/)
-docker/      nginx config, initdb script for the test database
+docker/      nginx config, backup script, initdb script for the test database
 docs/
 ```
 

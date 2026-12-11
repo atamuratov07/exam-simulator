@@ -1,0 +1,12 @@
+# A list of what goes in, so .env, content and media never reach an image.
+*
+!backend/app
+!backend/migrations
+!backend/alembic.ini
+!backend/pyproject.toml
+!backend/uv.lock
+!web
+!docker/nginx.conf
+web/node_modules
+web/dist
+**/__pycache__

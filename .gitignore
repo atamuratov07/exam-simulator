@@ -2,6 +2,7 @@
 content/*
 !content/example/
 media/
+backups/
 
 .env
 .env.*
