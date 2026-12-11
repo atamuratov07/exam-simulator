@@ -1,3 +1,4 @@
+import { setUser } from '@sentry/react'
 import { useQuery } from '@tanstack/react-query'
 
 import type { components } from '@/api/schema'
@@ -19,6 +20,7 @@ async function logIn(launch: Launch): Promise<Me> {
 	)
 	setToken(session.token)
 	const me = await data(client.GET('/api/me'))
+	setUser({ id: me.id })
 	if (me.language !== null) setLanguage(me.language)
 	return me
 }

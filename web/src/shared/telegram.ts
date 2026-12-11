@@ -20,6 +20,7 @@ export type Launch =
 			insideTelegram: true
 			initData: string
 			platform: string
+			version: string
 			languageCode?: string
 	  }
 	| { insideTelegram: false; platform: 'browser'; languageCode?: string }
@@ -74,6 +75,7 @@ export function startTelegram(): Launch {
 		insideTelegram: true,
 		initData: retrieveRawInitData() ?? '',
 		platform: params.tgWebAppPlatform,
+		version: params.tgWebAppVersion,
 		languageCode: params.tgWebAppData?.user?.language_code,
 	}
 }
