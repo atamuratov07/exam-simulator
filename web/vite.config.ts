@@ -18,6 +18,7 @@ export default defineConfig(({ mode }) => {
 			proxy: {
 				'/api': 'http://localhost:8000',
 				'/media': 'http://localhost:8000',
+				'/telegram': 'http://localhost:8000',
 			},
 		},
 	}

@@ -5,6 +5,7 @@ import sys
 from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
+from typing import Any
 
 from app.core.base import utcnow
 from app.core.config import get_settings
@@ -14,6 +15,7 @@ from app.exams.errors import ContentError
 from app.exams.loader import LoadedTest, load_test
 from app.exams.service import ImportResult, import_test
 from app.reports.service import build, render
+from app.telegram import bot
 
 
 class Args(argparse.Namespace):
@@ -38,6 +40,12 @@ def parse(argv: Sequence[str] | None) -> Args:
     )
     report.add_argument("--from", dest="first", type=date.fromisoformat, required=True)
     report.add_argument("--to", dest="last", type=date.fromisoformat, required=True)
+    commands.add_parser(
+        "set-webhook", help="point the bot's webhook at PUBLIC_URL with WEBHOOK_SECRET"
+    )
+    commands.add_parser(
+        "set-menu-button", help="make the bot's menu button open the app at PUBLIC_URL"
+    )
     return parser.parse_args(argv, namespace=Args())
 
 
@@ -85,6 +93,33 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 1
             print(asyncio.run(report_from_db(args.first, args.last)))
 
+        case "set-webhook":
+            settings = get_settings()
+            secret = settings.webhook_secret.get_secret_value()
+            if not secret:
+                print("WEBHOOK_SECRET is not set", file=sys.stderr)
+                return 1
+            url = bot.app_url() + "telegram/webhook"
+            params = {
+                "url": url,
+                "secret_token": secret,
+                "allowed_updates": ["message"],
+                "drop_pending_updates": True,
+            }
+            if not telegram("setWebhook", params):
+                return 1
+            print(f"webhook set to {url}")
+
+        case "set-menu-button":
+            button = {
+                "type": "web_app",
+                "text": bot.MENU_BUTTON_TEXT,
+                "web_app": {"url": bot.app_url()},
+            }
+            if not telegram("setChatMenuButton", {"menu_button": button}):
+                return 1
+            print(f"menu button opens {bot.app_url()}")
+
         case _:
             raise AssertionError(f"unhandled command {args.command!r}")
 
@@ -97,6 +132,15 @@ def load(file: Path) -> LoadedTest | None:
     except ContentError as e:
         print("\n".join(e.lines()), file=sys.stderr)
         return None
+
+
+def telegram(method: str, params: dict[str, Any]) -> bool:
+    try:
+        asyncio.run(bot.call(method, params))
+    except bot.BotApiError as e:
+        print(e, file=sys.stderr)
+        return False
+    return True
 
 
 async def import_into_db(

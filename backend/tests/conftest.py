@@ -33,6 +33,7 @@ def anyio_backend() -> str:
 def pinned_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("BOT_TOKEN", TEST_BOT_TOKEN)
     monkeypatch.setenv("WEBHOOK_SECRET", "test-secret")
+    monkeypatch.setenv("PUBLIC_URL", "https://app.example")
     monkeypatch.setenv("DEV_FAKE_USER", "false")
     get_settings.cache_clear()
     yield

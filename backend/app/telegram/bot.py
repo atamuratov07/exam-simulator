@@ -1,0 +1,56 @@
+from typing import Any
+
+import httpx
+
+from app.auth.models import InterfaceLanguage
+from app.core.config import get_settings
+
+START_TEXT: dict[InterfaceLanguage, tuple[str, str]] = {
+    "uz": (
+        "Salom! Bu yerda testlarni haqiqiy imtihondagidek, vaqt bilan yechasiz.",
+        "Testlarni ochish",
+    ),
+    "ru": (
+        "Привет! Здесь можно решать тесты на время, как на настоящем экзамене.",
+        "Открыть тесты",
+    ),
+}
+MENU_BUTTON_TEXT = "Testlar"
+
+
+class BotApiError(Exception):
+    pass
+
+
+def app_url() -> str:
+    return get_settings().public_url.rstrip("/") + "/"
+
+
+def language_for(language_code: str | None) -> InterfaceLanguage:
+    return "ru" if (language_code or "").lower().startswith("ru") else "uz"
+
+
+def start_reply(chat_id: int, language: InterfaceLanguage) -> dict[str, Any]:
+    text, button = START_TEXT[language]
+    return {
+        "method": "sendMessage",
+        "chat_id": chat_id,
+        "text": text,
+        "reply_markup": {
+            "inline_keyboard": [[{"text": button, "web_app": {"url": app_url()}}]]
+        },
+    }
+
+
+async def call(method: str, params: dict[str, Any]) -> Any:
+    token = get_settings().bot_token.get_secret_value()
+    if not token:
+        raise RuntimeError("BOT_TOKEN is not set")
+    async with httpx.AsyncClient(timeout=10) as client:
+        response = await client.post(
+            f"https://api.telegram.org/bot{token}/{method}", json=params
+        )
+    body = response.json()
+    if not body.get("ok"):
+        raise BotApiError(f"{method}: {body.get('description')}")
+    return body["result"]
