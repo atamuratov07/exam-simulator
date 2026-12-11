@@ -108,7 +108,7 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 
 ## Frontend
 
-- Feature folders own their screens, hooks and strings; shared code holds only what two features use.
+- Feature folders own their screens, hooks and strings; shared code holds only what two features use. Imports across folders go through the `@/` alias for `src/`.
 - Server state through TanStack Query. The exam screen keeps answers in a reducer and saves each change optimistically; a failed save shows a floating error and retries.
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
 - Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
