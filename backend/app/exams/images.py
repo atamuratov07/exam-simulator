@@ -56,6 +56,7 @@ def save(media_dir: Path, image: ConvertedImage) -> bool:  # True when the file 
     media_dir.mkdir(parents=True, exist_ok=True)
     # Written aside and renamed, so an interrupted import never leaves half a file.
     fd, temporary = tempfile.mkstemp(dir=media_dir, suffix=".tmp")
+    os.fchmod(fd, 0o644)  # mkstemp makes it private, and nginx reads it as another user
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(image.data)

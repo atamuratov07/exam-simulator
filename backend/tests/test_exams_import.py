@@ -118,3 +118,5 @@ def test_images_are_shrunk_encoded_by_kind_and_named_by_content(tmp_path: Path) 
     assert images.save(media, flat)
     assert not images.save(media, flat)
     assert [p.name for p in media.iterdir()] == [f"{flat.stored.hash}.webp"]
+    # nginx serves media as another user.
+    assert (media / f"{flat.stored.hash}.webp").stat().st_mode & 0o004
