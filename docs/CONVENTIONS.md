@@ -112,7 +112,7 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 - Server state through TanStack Query. The exam screen keeps answers in a reducer and saves each change optimistically; a failed save shows a floating error and retries.
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
 - Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
-- shadcn/ui is used only for behaviour-heavy primitives (dialog, bottom sheet, toast), restyled with the app's own tokens. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
+- shadcn/ui on Base UI provides buttons and behaviour-heavy primitives (menu, drawer, dialog), Sonner the toasts and Lucide the icons. Their files live in `shared/ui`, and their colour variables map to the app's palette in `index.css`. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
 - `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema, which `python -m app.cli openapi` prints without starting a server. `pnpm check:api` fails if the committed file differs; CI runs it. Requests go through the typed `openapi-fetch` client, so a renamed route or a changed body or response fails the type check. TypeScript stays on 5.x until `openapi-typescript` supports 7, which no longer ships the compiler API it uses.
 - Each feature declares its strings with `catalog({ uz, ru })`. Both languages have the same keys, so a missing translation fails the type check.
 - Messages are whole sentences with named placeholders, never fragments glued together.
@@ -121,7 +121,10 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 
 - During an exam the screen is calm: question text first, large readable type, options as full-width rows that are clearly tappable, the timer and question grid one tap away. No animation inside the exam except state changes.
 - Results and history may be livelier: the score as a large number, correct and wrong in one consistent green and red, a short celebration once after submitting.
-- Colours come from Telegram's theme parameters. Every page is checked on a phone first, in both languages and in Telegram's light and dark themes.
+- The app has its own palette in `index.css`; Telegram's theme only decides between light and dark, and Telegram's header takes the app's background colour.
+- Interface text is Onest, question text, options and solutions are Source Serif 4. Hierarchy comes from size and weight.
+- Every page is checked on a phone first, in both languages and in light and dark.
+- Every action has a visible shape: filled for the main action, outlined for the others, an icon button, or an underlined link inside text. No bare text buttons. Buttons are at least 44 px tall.
 
 ## Commands
 

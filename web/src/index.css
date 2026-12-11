@@ -1,19 +1,152 @@
 @import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
 
-/* Telegram's theme, bound to --tg-theme-* by shared/telegram.ts. The fallbacks are
-   Telegram's light theme, used before binding and in a plain browser. */
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+	--font-sans: 'Onest Variable', system-ui, sans-serif;
+	--font-serif: 'Source Serif 4 Variable', Georgia, serif;
+	--animate-beat: beat 1.1s ease-in-out infinite;
+
+	@keyframes beat {
+		50% {
+			scale: 1.08;
+		}
+	}
+	@keyframes ring-fill {
+		from {
+			stroke-dashoffset: 1;
+		}
+	}
+	--animate-appear: appear 0.2s ease-out 0.35s both;
+	@keyframes appear {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes burst {
+		from {
+			opacity: 0;
+			translate: 0 0;
+			scale: 1;
+		}
+		10%,
+		70% {
+			opacity: 1;
+		}
+		to {
+			opacity: 0;
+			translate: var(--x) var(--y);
+			scale: 0.4;
+			rotate: var(--r);
+		}
+	}
+}
+
 @theme inline {
-	--color-bg: var(--tg-theme-bg-color, #ffffff);
-	--color-secondary-bg: var(--tg-theme-secondary-bg-color, #f1f1f1);
-	--color-text: var(--tg-theme-text-color, #000000);
-	--color-hint: var(--tg-theme-hint-color, #999999);
-	--color-link: var(--tg-theme-link-color, #2481cc);
-	--color-button: var(--tg-theme-button-color, #2481cc);
-	--color-button-text: var(--tg-theme-button-text-color, #ffffff);
+	--color-correct: var(--correct);
+	--color-wrong: var(--destructive);
+	--color-flag: var(--flag);
+	--color-on-status: var(--on-status);
+	--color-primary-edge: var(--primary-edge);
+	--color-answer: var(--answer);
+	--color-answer-soft: var(--answer-soft);
+	--color-on-answer: var(--on-answer);
+	--color-booklet: var(--booklet);
+	--color-booklet-edge: var(--booklet-edge);
+	--color-booklet-spine: var(--booklet-spine);
+	--color-on-booklet: var(--on-booklet);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--radius-sm: calc(var(--radius) * 0.6);
+	--radius-md: calc(var(--radius) * 0.8);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) * 1.4);
+	--radius-2xl: calc(var(--radius) * 1.8);
+}
+
+:root {
+	--background: #f6f3ec;
+	--foreground: #1e2433;
+	--card: #ffffff;
+	--card-foreground: var(--foreground);
+	--popover: var(--card);
+	--popover-foreground: var(--foreground);
+	--primary: #4a5675;
+	--primary-foreground: #ffffff;
+	--primary-edge: #2c3550;
+	--answer: #24418f;
+	--answer-soft: #e6ebf7;
+	--on-answer: #ffffff;
+	--booklet: #e9dcc0;
+	--booklet-spine: #dccaa3;
+	--booklet-edge: #c5ae82;
+	--on-booklet: #3a2a10;
+	--secondary: #eee9dd;
+	--secondary-foreground: var(--foreground);
+	--muted: var(--secondary);
+	--muted-foreground: #6b6f7b;
+	--accent: var(--secondary);
+	--accent-foreground: var(--foreground);
+	--destructive: #d63a3a;
+	--correct: #178a3e;
+	--flag: #c98200;
+	--on-status: #ffffff;
+	--border: #e1daca;
+	--input: var(--border);
+	--ring: var(--answer);
+	--radius: 0.75rem;
+}
+
+.dark {
+	--background: #121419;
+	--foreground: #eceef2;
+	--card: #1c1f27;
+	--primary: #b3bdd4;
+	--primary-foreground: #121419;
+	--primary-edge: #7f8aa5;
+	--answer: #86a2f2;
+	--answer-soft: #232c46;
+	--on-answer: #0e1220;
+	--booklet: #3b352b;
+	--booklet-spine: #332e25;
+	--booklet-edge: #26221b;
+	--on-booklet: #efe6d4;
+	--secondary: #272a33;
+	--muted-foreground: #9aa0ad;
+	--destructive: #f06a6a;
+	--correct: #4cc777;
+	--flag: #f5c431;
+	--on-status: #121419;
+	--border: #343844;
 }
 
 @layer base {
+	* {
+		@apply border-border outline-ring/50;
+	}
 	body {
-		@apply min-h-dvh bg-bg text-text antialiased;
+		@apply min-h-dvh bg-background font-sans text-foreground antialiased;
+	}
+	button:not(:disabled),
+	[role='button']:not(:disabled) {
+		cursor: pointer;
 	}
 }
