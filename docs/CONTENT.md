@@ -1,9 +1,9 @@
 # Test content
 
-A test is one YAML file in `content/<exam>/<subject>/`, with its images next to it. The exam folder holds `exam.yaml` with the exam's name, and each subject folder holds `topics.yaml` with the subject's name and topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. Content is not committed: only `content/example/` is in git, and examples in this document are invented.
+A test is one YAML file in `<exam>/<subject>/` of the private repository `exam-content`, cloned next to this one, with its images next to it. The exam folder holds `exam.yaml` with the exam's name, and each subject folder holds `topics.yaml` with the subject's name and topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. This repository holds only the invented `content/example/`, and examples in this document are invented too.
 
 ```
-content/
+exam-content/
   national-certificate/
     exam.yaml
     geography/
@@ -174,13 +174,13 @@ All values are written as strings in quotes when in doubt. The loader reads ever
 - **Sets** are typed with commas or semicolons between the items; spaces separate them too when no item contains a space. Each item is compared like text.
 - **Text** is normalised before comparing: lowercase, every apostrophe form (`'`, `ʻ`, `‘`, `’`, `ʼ`, a backtick, `′`) turned into `'`, runs of spaces collapsed, spaces around hyphens removed, trailing punctuation removed.
 - **Review** shows the expected answer as written in the file: a number with its tolerance and unit, a set joined with commas, the first `accept` variant for text.
-- **Typos** are not accepted yet. Whether to accept them, and from what length and edit distance, is decided from the accepted variants of real converted tests, by checking which thresholds would make two different correct answers or a `reject` entry match. Until then, missing spellings are added to `accept`.
+- **Typos** are not accepted; a missing spelling is added to `accept`.
 
 ## Checking a converted file
 
-1. `uv run python -m app.cli check ../content/.../file.yaml` (from `backend/`) until there are no errors. Errors name the line. The format is checked first; topics, duplicate slugs and images are checked once the format passes, so fixing one round can reveal the next.
+1. `uv run python -m app.cli check ../../exam-content/.../file.yaml` (from `backend/`) until there are no errors. Errors name the line. The format is checked first; topics, duplicate slugs and images are checked once the format passes, so fixing one round can reveal the next.
 2. Compare the file with the original paper side by side: question count, wording, every answer against the answer key, every image present, every topic plausible.
-3. `uv run python -m app.cli import ../content/.../file.yaml`. Importing again replaces the test's questions; attempts already taken keep their own copy. Take the test once in the app and look at the review screen.
+3. `uv run python -m app.cli import ../../exam-content/.../file.yaml`. Importing again replaces the test's questions; attempts already taken keep their own copy. Take the test once in the app and look at the review screen.
 
 ## Converting a PDF with a chatbot
 

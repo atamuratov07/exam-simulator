@@ -20,7 +20,7 @@ services:
       DEV_FAKE_USER: "false"
     volumes:
       - media:/app/media
-      - ./content:/app/content:ro
+      - ../exam-content:/app/content:ro
     depends_on:
       postgres:
         condition: service_healthy

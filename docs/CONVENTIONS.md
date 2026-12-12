@@ -7,8 +7,8 @@ How the code is organised and the rules it follows. The test format, answer kind
 ```
 backend/     FastAPI app, Alembic migrations, tests
 web/         React Mini App
-content/     test files, topic lists and images (not in git except example/)
-docker/      nginx config, backup script, initdb script for the test database
+content/     an invented example test; real tests live in the private exam-content repository
+docker/      nginx config, publish and backup scripts, initdb script for the test database
 docs/
 ```
 
@@ -111,10 +111,10 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 - Feature folders own their screens, hooks and strings; shared code holds only what two features use. Imports across folders go through the `@/` alias for `src/`.
 - Routes are declared in code in `src/router.tsx` with TanStack Router; every screen but home loads as its own chunk. The router keeps its own history, so Telegram's BackButton, shown on every screen but home, goes back, or home when a reload left nothing to go back to. Outside Telegram the screens draw their own back button, which does the same.
 - Server state through TanStack Query. The exam screen shows each answer at once and saves it in the background, one request per unit at a time: a choice on tap, a typed answer after a pause in typing or when the field loses focus. A failed save shows a floating error, marks the question in the grid and retries; submitting waits until every answer is saved.
-- The exam and review take keys on a keyboard: ← and → move between questions, 1 to 6 pick an option, F bookmarks the question. Keys are ignored while typing in a field or while the grid sheet or the image viewer is open.
-- A horizontal swipe moves between screens of questions, following the finger as Material's shared-axis transition does: the current screen shifts a little and fades out over the first third, then the neighbour fades in from 30% of the width aside, so the two never show at full strength together. On release the neighbour becomes the current screen at once and finishes its fade from where the finger left it. Arrows and keys play the same fade-in. A swipe starting at the screen's edge belongs to the system's back gesture; one starting in a field is ignored, and a mouse never drags. Only the current screen and its neighbours are rendered, which also loads their images ahead. The neighbours are fixed layers placed where the content starts with the page scrolled to the top, so one comes in showing its top and nothing sizes or clips the page to the current screen.
+- The exam and review take keys on a keyboard to move between questions, pick an option and bookmark. Keys are ignored while typing in a field or while the grid sheet or the image viewer is open.
+- A horizontal swipe moves between screens of questions: the current screen fades out as it follows the finger, then the neighbour fades in from its side, and on release the neighbour becomes the current screen at once. A swipe starting at the screen's edge belongs to the system's back gesture; one starting in a field is ignored, and a mouse never drags. Only the current screen and its neighbours are rendered, which also loads their images ahead. The neighbours are fixed layers that come in showing their top, so nothing sizes or clips the page to the current screen.
 - Waiting always shows. A screen whose data or code is still loading shows a spinner that fades in after a short delay, so fast loads don't flash; home shows placeholder cards instead. A button whose request is running shows a spinner and is disabled.
-- An image's box takes its stored width and height before it loads, capped at 60% of the screen's height, and the neighbouring screens are rendered ahead, so text never jumps when an image arrives.
+- An image's box takes its stored width and height before it loads, so text never jumps when an image arrives.
 - Bookmarks, crossed-out options and the hidden timer never affect the score, so they stay on the device, in `localStorage` under `attempt:<id>`. Home removes the keys of attempts that are no longer open, and results remove their own.
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
 - Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
@@ -128,10 +128,10 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 
 - During an exam the screen is calm: question text first, large readable type, options as full-width rows that are clearly tappable, the timer and question grid one tap away. No animation inside the exam except state changes.
 - Results and history may be livelier: the score as a large number, correct and wrong in one consistent green and red, a short celebration once after submitting.
-- The look is exam paper: cream paper with white surfaces in light, deep grey in dark. Buttons are slate, and navy ink marks the student's answers: chosen options, answered cells and the score ring. Tests on home and the test intro are muted kraft booklets with a spine, so the tests stand apart from lists. The other colours each have one meaning: green and red for right and wrong, amber for bookmarks, red again for the last five minutes. The timer and solutions stay in the text colour; a solution sits on a plain panel. Surfaces have no shadows or gradients; only option rows, test cards and the main button have a solid pressed edge.
+- The look is exam paper: cream paper with white surfaces in light, deep grey in dark. Buttons are slate, and navy ink marks the student's answers: chosen options, answered cells and the score ring. Tests on home and the test intro are muted kraft booklets with a spine, so the tests stand apart from lists. The other colours each have one meaning: green and red for right and wrong, amber for bookmarks, red again for the last five minutes. The timer and solutions stay in the text colour. Surfaces have no shadows or gradients; only option rows, test cards and the main button have a solid pressed edge.
 - The app has its own palette in `index.css`; Telegram's theme only decides between light and dark, and Telegram's header takes the app's background colour.
 - Interface text is Onest, question text, options and solutions are Source Serif 4. Hierarchy comes from size and weight.
-- On wide screens the exam and review put the question in a card beside the question grid; on a phone the grid opens as a sheet, which blocks the screen behind it with a slight dim.
+- On wide screens the exam and review put the question in a card beside the question grid; on a phone the grid opens as a sheet, which blocks the screen behind it.
 - Every page is checked on a phone first, in both languages and in light and dark.
 - Every action has a visible shape: filled for the main action, outlined for the others, an icon button, or an underlined link inside text. No bare text buttons. Buttons are at least 44 px tall.
 
@@ -148,8 +148,8 @@ uv run ruff check . && uv run ruff format --check .
 uv run pyright
 uv run alembic revision --autogenerate -m "..."  # read the file before upgrading
 uv run alembic check
-uv run python -m app.cli check ../content/<path>.yaml
-uv run python -m app.cli import ../content/<path>.yaml
+uv run python -m app.cli check ../../exam-content/<path>.yaml
+uv run python -m app.cli import ../../exam-content/<path>.yaml
 uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
 uv run python -m app.cli delete-user <telegram id> [--purge]
 cd ../web

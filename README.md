@@ -24,7 +24,7 @@ Tests are written as YAML files, checked against a schema and a curated topic li
 | Telegram  | Mini App opened from the bot; Bot API called directly over HTTPS                       |
 | Packages  | uv (backend), pnpm (frontend)                                                          |
 | Tests     | pytest with AnyIO on PostgreSQL; type check and build for the frontend                 |
-| Hosting   | Docker Compose on a VPS: api, postgres, nginx, certbot                                 |
+| Hosting   | Docker Compose on a VPS behind a shared Caddy proxy: api, postgres, nginx              |
 
 ## Running locally
 
@@ -36,8 +36,8 @@ docker compose up -d --wait db
 cd backend
 uv sync
 uv run alembic upgrade head
-uv run python -m app.cli check ../content/<file>.yaml
-uv run python -m app.cli import ../content/<file>.yaml
+uv run python -m app.cli check ../content/example/geography/sample.yaml
+uv run python -m app.cli import ../content/example/geography/sample.yaml
 uv run fastapi dev app/main.py            # http://localhost:8000
 cd ../web
 pnpm install
@@ -53,4 +53,4 @@ In a normal browser the app logs in as a fake development user (`DEV_FAKE_USER=1
 - [docs/DEPLOY.md](docs/DEPLOY.md): Telegram setup, production and backups.
 - [docs/ROADMAP.md](docs/ROADMAP.md): what may come next.
 
-Test content is not part of this repository. Only `content/example/` is committed.
+Test content is not part of this repository: it lives in the private repository `exam-content`, cloned next to this one. Only the invented `content/example/` is committed here.
