@@ -3,13 +3,21 @@ import asyncio
 import json
 import sys
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import delete
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.attempts.models import Attempt
+from app.auth.models import User
+from app.auth.service import find_user
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.db import SessionLocal, engine
+from app.events.models import Event
 from app.exams import images
 from app.exams.errors import ContentError
 from app.exams.loader import LoadedTest, load_test
@@ -23,6 +31,8 @@ class Args(argparse.Namespace):
     file: Path = Path()
     first: date = date.min
     last: date = date.min
+    telegram_id: str = ""
+    purge: bool = False
 
 
 def parse(argv: Sequence[str] | None) -> Args:
@@ -45,6 +55,16 @@ def parse(argv: Sequence[str] | None) -> Args:
     )
     commands.add_parser(
         "set-menu-button", help="make the bot's menu button open the app at PUBLIC_URL"
+    )
+    delete_ = commands.add_parser(
+        "delete-user",
+        help="delete a user, their identities, sessions and open attempts",
+    )
+    delete_.add_argument("telegram_id")
+    delete_.add_argument(
+        "--purge",
+        action="store_true",
+        help="also delete their submitted attempts and events, as for a test account",
     )
     return parser.parse_args(argv, namespace=Args())
 
@@ -120,6 +140,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 return 1
             print(f"menu button opens {bot.app_url()}")
 
+        case "delete-user":
+            deleted = asyncio.run(delete_user_from_db(args.telegram_id, args.purge))
+            if deleted is None:
+                print(f"no user with Telegram id {args.telegram_id}", file=sys.stderr)
+                return 1
+            print(
+                f"deleted user {deleted.user_id} with {deleted.attempts} attempts "
+                f"and {deleted.events} events"
+            )
+
         case _:
             raise AssertionError(f"unhandled command {args.command!r}")
 
@@ -149,6 +179,40 @@ async def import_into_db(
     try:
         async with SessionLocal() as db:
             return await import_test(db, loaded, stored, now=utcnow())
+    finally:
+        await engine.dispose()
+
+
+@dataclass(frozen=True)
+class Deleted:
+    user_id: int
+    attempts: int
+    events: int
+
+
+async def delete_user(
+    db: AsyncSession, telegram_id: str, *, purge: bool
+) -> Deleted | None:
+    user = await find_user(db, "telegram", telegram_id)
+    if user is None:
+        return None
+    attempts = delete(Attempt).where(Attempt.user_id == user.id)
+    if not purge:
+        attempts = attempts.where(Attempt.submitted_at.is_(None))
+    removed = (await db.scalars(attempts.returning(Attempt.id))).all()
+    events: Sequence[int] = []
+    if purge:
+        mine = delete(Event).where(Event.user_id == user.id)
+        events = (await db.scalars(mine.returning(Event.id))).all()
+    await db.execute(delete(User).where(User.id == user.id))
+    await db.commit()
+    return Deleted(user.id, len(removed), len(events))
+
+
+async def delete_user_from_db(telegram_id: str, purge: bool) -> Deleted | None:
+    try:
+        async with SessionLocal() as db:
+            return await delete_user(db, telegram_id, purge=purge)
     finally:
         await engine.dispose()
 

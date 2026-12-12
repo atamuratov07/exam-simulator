@@ -60,7 +60,7 @@ Question kinds, answer kinds and scoring methods are variants: a closed set of o
 
 ## User data
 
-Stored per student: the internal id, Telegram's user id in `identities`, first and last name, username, Telegram's language code and the interface language they chose, the `start_param` of their first launch, and their attempts and events. No phone numbers, no contacts, nothing from chats. Names are shown only to the student themself until a feature that shows them to others (rankings) is added and says so. Deleting a user removes the user, their identities and sessions, and their unfinished attempts, which nobody can finish. Submitted attempts and events stay with `user_id` set to NULL (`ON DELETE SET NULL`), so reports and question statistics keep them. Names and Telegram ids live only in `users` and `identities`, and attempts and event properties never copy them, so what stays no longer points to a person. Logs and error reports carry the internal user id, never names or answers.
+Stored per student: the internal id, Telegram's user id in `identities`, first and last name, username, Telegram's language code and the interface language they chose, the `start_param` of their first launch, and their attempts and events. No phone numbers, no contacts, nothing from chats. Names are shown only to the student themself until a feature that shows them to others (rankings) is added and says so. Deleting a user removes the user, their identities and sessions, and their unfinished attempts, which nobody can finish. Submitted attempts and events stay with `user_id` set to NULL (`ON DELETE SET NULL`), so reports and question statistics keep them. `cli delete-user <telegram id>` does this; `--purge` also deletes their submitted attempts and events, for a test account whose activity shouldn't count. Names and Telegram ids live only in `users` and `identities`, and attempts and event properties never copy them, so what stays no longer points to a person. Logs and error reports carry the internal user id, never names or answers.
 
 ## Logging, errors and reports
 
@@ -151,6 +151,7 @@ uv run alembic check
 uv run python -m app.cli check ../content/<path>.yaml
 uv run python -m app.cli import ../content/<path>.yaml
 uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
+uv run python -m app.cli delete-user <telegram id> [--purge]
 cd ../web
 pnpm dev
 pnpm gen:api                                    # after changing an API schema

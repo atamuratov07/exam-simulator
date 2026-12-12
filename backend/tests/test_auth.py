@@ -6,8 +6,11 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from app.attempts import service as attempts
+from app.attempts.models import Attempt
 from app.auth.models import Identity, User, UserSession
-from app.auth.service import Profile, hash_token, log_in
+from app.auth.service import Profile, find_user, hash_token, log_in
+from app.cli import Deleted, delete_user
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.events.models import Event
@@ -127,16 +130,39 @@ async def test_two_first_logins_at_once_make_one_user(engine: AsyncEngine) -> No
         assert await db.scalar(created) == 1
 
 
-async def test_deleting_a_user_keeps_their_events_without_them(
-    client: AsyncClient, db: AsyncSession
+async def test_deleting_a_user_keeps_what_they_submitted_and_purging_keeps_nothing(
+    db: AsyncSession, test_id: int
 ) -> None:
-    await telegram_login(client, "Aziza")
-    user = (await db.scalars(select(User))).one()
+    async def student(external_id: str) -> int:
+        await log_in(
+            db,
+            provider="telegram",
+            external_id=external_id,
+            profile=Profile(first_name="Aziza"),
+            start_param=None,
+            platform=None,
+            now=utcnow(),
+        )
+        user = await find_user(db, "telegram", external_id)
+        assert user is not None
+        now = utcnow()
+        done = (await attempts.start(db, user.id, test_id, now)).attempt
+        await attempts.submit(db, user.id, done.id, now)
+        await attempts.start(db, user.id, test_id, now)  # left open
+        return user.id
 
-    await db.delete(user)
-    await db.commit()
+    kept, purged = await student("1"), await student("2")
 
-    for model in (Identity, UserSession):
+    assert await delete_user(db, "1", purge=False) == Deleted(kept, 1, 0)
+    assert await delete_user(db, "2", purge=True) == Deleted(purged, 2, 5)
+    assert await delete_user(db, "3", purge=False) is None
+
+    for model in (User, Identity, UserSession):
         assert await db.scalar(select(func.count()).select_from(model)) == 0
-    kept = (await db.execute(select(Event.name, Event.user_id))).all()
-    assert sorted(kept) == [("app_opened", None), ("user_created", None)]
+    left = select(Attempt.user_id, Attempt.submitted_at.is_not(None))
+    assert (await db.execute(left)).all() == [(None, True)]
+    names = (await db.execute(select(Event.name, Event.user_id))).all()
+    assert sorted(names) == sorted(
+        [(name, None) for name in ("user_created", "app_opened", "attempt_started")]
+        + [("attempt_started", None), ("attempt_submitted", None)]
+    )
