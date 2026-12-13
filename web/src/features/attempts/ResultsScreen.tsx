@@ -3,6 +3,9 @@ import { cn } from 'cn'
 import { ChevronRightIcon, RotateCcwIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
+import { GradeScore } from '@/features/grades/GradeScore'
+import { gradeNote, gradeRows } from '@/features/grades/summary'
+import { useGrade, type Grade } from '@/features/grades/useGrade'
 import { BackButton } from '@/shared/BackButton'
 import { catalog, language } from '@/shared/i18n'
 import { formatDuration } from '@/shared/time'
@@ -17,9 +20,10 @@ import { justSubmitted, useReview, type SubmittedAttempt } from './useAttempts'
 
 const t = catalog({
 	uz: {
-		time: 'vaqt',
+		correct: "To'g'ri javoblar",
+		time: 'Vaqt',
 		topics: 'Mavzular',
-		timeUp: 'vaqt tugadi',
+		timeUp: 'Vaqt tugadi',
 		reviewMistakes: "Xatolarni ko'rish",
 		reviewAll: "Javoblarni ko'rish",
 		again: 'Qayta yechish',
@@ -27,9 +31,10 @@ const t = catalog({
 		retry: 'Qayta urinish',
 	},
 	ru: {
-		time: 'время',
+		correct: 'Верных ответов',
+		time: 'Время',
 		topics: 'Темы',
-		timeUp: 'время вышло',
+		timeUp: 'Время вышло',
 		reviewMistakes: 'Разобрать ошибки',
 		reviewAll: 'Посмотреть ответы',
 		again: 'Пройти ещё раз',
@@ -45,17 +50,26 @@ type ScoreProps = {
 	celebrate: boolean
 }
 
-const SCORES: Record<Method, (props: ScoreProps) => React.ReactNode> = {
-	per_item: ({ attempt, shown, celebrate }) => (
-		<Ring share={attempt.score / attempt.max_score} celebrate={celebrate}>
-			<p className='flex items-baseline font-black tracking-tight'>
-				<span className='text-6xl'>{shown}</span>
-				<span className='text-2xl text-muted-foreground'>
-					/{attempt.max_score}
-				</span>
-			</p>
-		</Ring>
-	),
+const SCORES: Record<
+	Method,
+	{
+		Ring: (props: ScoreProps) => React.ReactNode
+		text: (attempt: SubmittedAttempt) => string
+	}
+> = {
+	per_item: {
+		Ring: ({ attempt, shown, celebrate }) => (
+			<Ring share={attempt.score / attempt.max_score} celebrate={celebrate}>
+				<p className='flex items-baseline font-black tracking-tight'>
+					<span className='text-6xl'>{shown}</span>
+					<span className='text-2xl text-muted-foreground'>
+						/{attempt.max_score}
+					</span>
+				</p>
+			</Ring>
+		),
+		text: attempt => `${attempt.score}/${attempt.max_score}`,
+	},
 }
 
 function Ring({
@@ -145,6 +159,7 @@ function Burst() {
 export function ResultsScreen() {
 	const { attemptId } = useParams({ from: '/attempts/$attemptId/results' })
 	const review = useReview(attemptId)
+	const grade = useGrade(attemptId)
 	const [celebrate] = useState(() => justSubmitted.has(attemptId))
 
 	useEffect(() => {
@@ -166,24 +181,37 @@ export function ResultsScreen() {
 				</Button>
 			</main>
 		)
-	if (!review.data) return <PageLoading />
-	return <Results review={review.data} celebrate={celebrate} />
+	if (!review.data || grade.isPending) return <PageLoading />
+	return (
+		<Results review={review.data} grade={grade.data} celebrate={celebrate} />
+	)
 }
 
 function Results({
 	review,
+	grade,
 	celebrate,
 }: {
 	review: Review
+	grade: Grade | undefined
 	celebrate: boolean
 }) {
 	const { attempt, questions } = review
 	const results = resultsByUnit(review)
 	const navigate = useNavigate()
 	const shown = useCountUp(attempt.score, celebrate)
-	const Score = SCORES[attempt.test.scoring.method]
+	const score = SCORES[attempt.test.scoring.method]
 	const timeUp = attempt.submitted_at >= attempt.deadline_at
 	const mistakes = review.results.some(result => !result.correct)
+	const graded = grade?.state === 'graded' ? grade : null
+	const rows: [string, string][] = [
+		...(graded
+			? [[t('correct'), score.text(attempt)] as [string, string]]
+			: []),
+		[t(timeUp ? 'timeUp' : 'time'), formatDuration(attempt.seconds)],
+		...gradeRows(grade),
+	]
+	const note = gradeNote(grade)
 
 	const topics = new Map<string, { correct: number; total: number }>()
 	for (const question of questions)
@@ -210,28 +238,44 @@ function Results({
 				</p>
 			</header>
 			<main className='mx-auto grid max-w-xl gap-4 px-4 lg:max-w-5xl lg:grid-cols-[24rem_1fr] lg:items-start'>
-				<section className='flex flex-col items-center gap-5 rounded-3xl bg-card px-5 py-7 text-center'>
+				<section className='flex flex-col gap-4.5 rounded-3xl bg-card p-5'>
 					<div
-						className={
-							celebrate
-								? 'animate-in duration-700 ease-out fade-in zoom-in-75 motion-reduce:animate-none'
-								: undefined
-						}
+						className={cn(
+							graded ? undefined : 'self-center pt-1',
+							celebrate &&
+								'animate-in duration-700 ease-out fade-in zoom-in-75 motion-reduce:animate-none',
+						)}
 					>
-						<Score
-							attempt={attempt}
-							shown={shown}
-							celebrate={celebrate}
-						/>
+						{graded ? (
+							<GradeScore grade={graded} />
+						) : (
+							<score.Ring
+								attempt={attempt}
+								shown={shown}
+								celebrate={celebrate}
+							/>
+						)}
 					</div>
-					<dl className='flex flex-col-reverse'>
-						<dt className='font-semibold text-muted-foreground'>
-							{t(timeUp ? 'timeUp' : 'time')}
-						</dt>
-						<dd className='text-2xl font-extrabold'>
-							{formatDuration(attempt.seconds)}
-						</dd>
+					<dl className='flex flex-col divide-y'>
+						{rows.map(([label, value]) => (
+							<div
+								key={label}
+								className='flex flex-wrap items-baseline justify-between gap-x-3 px-0.5 py-2.75'
+							>
+								<dt className='font-semibold text-muted-foreground'>
+									{label}
+								</dt>
+								<dd className='ml-auto text-right text-[1.0625rem] font-extrabold'>
+									{value}
+								</dd>
+							</div>
+						))}
 					</dl>
+					{note && (
+						<p className='-mt-1.5 px-0.5 font-semibold text-muted-foreground'>
+							{note}
+						</p>
+					)}
 					<div className='flex w-full flex-col gap-2.5'>
 						<Button
 							size='lg'
