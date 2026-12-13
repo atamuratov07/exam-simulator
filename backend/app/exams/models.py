@@ -35,6 +35,10 @@ class Exam(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     slug: Mapped[str] = mapped_column(String(MAX_SLUG), unique=True)
     name: Mapped[dict[str, str]] = mapped_column(JSONB)
+    scale: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
+    published: Mapped[dict[str, object] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
 
 
 class Subject(Base):

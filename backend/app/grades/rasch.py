@@ -130,16 +130,16 @@ def point_measure(answers: Sequence[bool], thetas: Sequence[float]) -> float | N
     return correlation(answers, thetas)
 
 
-def national_line(share_at_least: Mapping[int, float]) -> Line:
+def candidates_line(share_at_least: Mapping[int, float]) -> Line:
     # Each cut's place on a bell curve of all candidates, in standard deviations.
     places = [NormalDist().inv_cdf(1 - share) for share in share_at_least.values()]
     slope, intercept = linear_regression(places, [float(c) for c in share_at_least])
     return Line(intercept, slope)
 
 
-def line_for_test(national: Line, thetas: Sequence[float]) -> Line:
-    slope = national.slope / pstdev(thetas)
-    return Line(national.intercept - slope * fmean(thetas), slope)
+def line_for_test(candidates: Line, thetas: Sequence[float]) -> Line:
+    slope = candidates.slope / pstdev(thetas)
+    return Line(candidates.intercept - slope * fmean(thetas), slope)
 
 
 def centered(values: Sequence[float]) -> list[float]:

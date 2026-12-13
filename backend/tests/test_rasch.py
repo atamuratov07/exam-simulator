@@ -8,9 +8,9 @@ import pytest
 
 from app.grades.rasch import (
     DROP_PERSON_OUTFIT,
+    candidates_line,
     estimate,
     line_for_test,
-    national_line,
     probability,
 )
 
@@ -70,14 +70,14 @@ def test_extreme_students_and_items_stay_finite() -> None:
     assert found.difficulties.index(max(found.difficulties)) == 3
 
 
-def test_a_test_is_placed_on_the_national_line() -> None:
+def test_a_test_is_placed_on_the_candidates_line() -> None:
     mean, spread = 50, 9
     shares = {cut: 1 - NormalDist().cdf((cut - mean) / spread) for cut in (70, 65, 46)}
     thetas = [-1.2, -0.3, 0.4, 0.4, 1.9, 2.6]
 
-    national = national_line(shares)
-    line = line_for_test(national, thetas)
+    candidates = candidates_line(shares)
+    line = line_for_test(candidates, thetas)
 
-    assert national == pytest.approx((mean, spread))
+    assert candidates == pytest.approx((mean, spread))
     assert line.intercept + line.slope * fmean(thetas) == pytest.approx(mean)
     assert line.slope * pstdev(thetas) == pytest.approx(spread)

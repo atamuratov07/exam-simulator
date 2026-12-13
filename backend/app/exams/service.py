@@ -80,8 +80,15 @@ async def import_test(
 ) -> ImportResult:
     test = loaded.test
 
+    exam = loaded.exam
     exam_id = await upsert(
-        db, Exam, ["slug"], slug=test.exam, name=loaded.exam.name.model_dump()
+        db,
+        Exam,
+        ["slug"],
+        slug=test.exam,
+        name=exam.name.model_dump(),
+        scale=None if exam.scale is None else exam.scale.model_dump(),
+        published=None if exam.published is None else exam.published.model_dump(),
     )
     subject_id = await upsert(
         db,

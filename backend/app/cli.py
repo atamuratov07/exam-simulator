@@ -22,6 +22,8 @@ from app.exams import images
 from app.exams.errors import ContentError
 from app.exams.loader import LoadedTest, load_test
 from app.exams.service import ImportResult, import_test
+from app.grades.service import calibrate
+from app.grades.service import render as render_calibration
 from app.reports.service import build, render
 from app.telegram import bot
 
@@ -50,6 +52,10 @@ def parse(argv: Sequence[str] | None) -> Args:
     )
     report.add_argument("--from", dest="first", type=date.fromisoformat, required=True)
     report.add_argument("--to", dest="last", type=date.fromisoformat, required=True)
+    commands.add_parser(
+        "calibrate",
+        help="rebuild every test's percentiles and grades from its first attempts",
+    )
     commands.add_parser(
         "set-webhook", help="point the bot's webhook at PUBLIC_URL with WEBHOOK_SECRET"
     )
@@ -112,6 +118,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print("--to is before --from", file=sys.stderr)
                 return 1
             print(asyncio.run(report_from_db(args.first, args.last)))
+
+        case "calibrate":
+            print(asyncio.run(calibrate_from_db()))
 
         case "set-webhook":
             settings = get_settings()
@@ -213,6 +222,14 @@ async def delete_user_from_db(telegram_id: str, purge: bool) -> Deleted | None:
     try:
         async with SessionLocal() as db:
             return await delete_user(db, telegram_id, purge=purge)
+    finally:
+        await engine.dispose()
+
+
+async def calibrate_from_db() -> str:
+    try:
+        async with SessionLocal() as db:
+            return render_calibration(await calibrate(db))
     finally:
         await engine.dispose()
 

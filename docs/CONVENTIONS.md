@@ -151,6 +151,7 @@ uv run alembic check
 uv run python -m app.cli check ../../exam-content/<path>.yaml
 uv run python -m app.cli import ../../exam-content/<path>.yaml
 uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
+uv run python -m app.cli calibrate              # nightly: percentiles, grades, flagged questions
 uv run python -m app.cli delete-user <telegram id> [--purge]
 cd ../web
 pnpm dev
