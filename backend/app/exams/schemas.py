@@ -1,5 +1,6 @@
 import re
 from decimal import Decimal
+from itertools import pairwise
 from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import (
@@ -27,6 +28,7 @@ MAX_FILE_BYTES = 1024 * 1024
 IMAGE_FORMATS = frozenset({"PNG", "JPEG", "WEBP"})
 MAX_IMAGE_SIDE = 1200
 MAX_ANSWER = 200  # characters a student may type into one written part
+MIN_PUBLISHED_GRADES = 2  # scores follow a straight line, which takes two points
 
 Language = Literal["uz", "ru", "en", "kaa"]
 type Letter = Literal["A", "B", "C", "D", "E", "F"]
@@ -109,8 +111,68 @@ class Names(Content):
     ru: Text
 
 
+class Scale(Content):
+    max: Annotated[int, Field(ge=1)]
+    grades: Annotated[dict[Text, Annotated[int, Field(ge=0)]], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def grades_fall_below_max(self) -> Self:
+        if any(a <= b for a, b in pairwise([self.max, *self.grades.values()])):
+            raise PydanticCustomError(
+                "grades_order",
+                "List grades from the highest, each one's lowest score below the"
+                " one before, the first below max",
+            )
+        return self
+
+
+class Published(Content):
+    candidates: Annotated[int, Field(ge=1)]
+    at_least: Annotated[
+        dict[Text, Annotated[int, Field(ge=1)]],
+        Field(min_length=MIN_PUBLISHED_GRADES),
+    ]
+
+    @model_validator(mode="after")
+    def counts_below_candidates(self) -> Self:
+        if max(self.at_least.values()) >= self.candidates:
+            raise PydanticCustomError(
+                "count_too_high", "Each count must be below candidates"
+            )
+        return self
+
+
 class ExamFile(Content):
     name: Names
+    scale: Scale | None = None
+    published: Published | None = None
+
+    @field_validator("published")
+    @classmethod
+    def published_fits_scale(
+        cls, published: Published | None, info: ValidationInfo
+    ) -> Published | None:
+        # A scale that failed validation is missing here and already has its error.
+        if published is None or "scale" not in info.data:
+            return published
+        scale: Scale | None = info.data["scale"]
+        if scale is None:
+            raise PydanticCustomError(
+                "published_without_scale", "published needs a scale"
+            )
+        for grade in published.at_least:
+            if grade not in scale.grades:
+                raise PydanticCustomError(
+                    "unknown_grade", "{grade} is not in scale.grades", {"grade": grade}
+                )
+        counts = [
+            published.at_least[g] for g in scale.grades if g in published.at_least
+        ]
+        if any(a >= b for a, b in pairwise(counts)):
+            raise PydanticCustomError(
+                "published_order", "Counts must grow as grades get lower"
+            )
+        return published
 
 
 class Topic(Content):

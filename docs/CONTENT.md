@@ -1,6 +1,6 @@
 # Test content
 
-A test is one YAML file in `<exam>/<subject>/` of the private repository `exam-content`, cloned next to this one, with its images next to it. The exam folder holds `exam.yaml` with the exam's name, and each subject folder holds `topics.yaml` with the subject's name and topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. This repository holds only the invented `content/example/`, and examples in this document are invented too.
+A test is one YAML file in `<exam>/<subject>/` of the private repository `exam-content`, cloned next to this one, with its images next to it. The exam folder holds `exam.yaml` with the exam's name and, for an exam graded in points, its scale and latest published results, and each subject folder holds `topics.yaml` with the subject's name and topic list. `cli check` validates a file without a database; `cli import` adds or updates it by `slug`. This repository holds only the invented `content/example/`, and examples in this document are invented too.
 
 ```
 exam-content/
@@ -19,6 +19,13 @@ The folders must match the file's `exam` and `subject`, because they decide whic
 ```yaml
 # exam.yaml
 name: { uz: "Milliy sertifikat", ru: "Национальный сертификат" }
+scale:
+  max: 75
+  grades: { "A+": 70, "A": 65, "B+": 60, "B": 55, "C+": 50, "C": 46 }
+# all subjects, 2026 session, from the organiser's announcement
+published:
+  candidates: 1000000
+  at_least: { "A+": 15000, "A": 55000, "C": 660000 }
 ```
 
 ## Topics
@@ -139,6 +146,9 @@ Items are numbered in file order; each matching item and each written question t
 
 ## Fields
 
+- `scale`: the exam's score scale, from the organiser's published rules. `max` is the highest score; `grades` maps each grade, highest first, to its lowest score, inclusive. A score below the lowest grade gets no grade.
+- `published`: the exam's latest national results, which place the app's estimated scores on `scale`. `candidates` is how many sat the exam, `at_least` how many reached a grade or higher, for two grades or more. Copy the counts as the organiser gives them, name the source and session in a comment, and update them when new results come out.
+- A question's `slug` names that question for good, because answers are compared across all students by slug. Fixing a typo or a wrong answer keeps the slug; a question rewritten to ask something else gets a new one.
 - `source`: who made the test, as named on the paper (authors, a publisher or a learning centre). Shown on the test card.
 - `scoring`: a method name (`per_item`), or a mapping with `method` and that method's own parameters.
 - `topic`: one slug from the exam and subject's `topics.yaml`. On a matching group it covers all its items.

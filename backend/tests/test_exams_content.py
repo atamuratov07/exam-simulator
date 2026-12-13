@@ -143,6 +143,54 @@ def test_cross_checks_run_once_the_schema_passes(tmp_path: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize(
+    ("scale", "published", "expected"),
+    [
+        (
+            '{ max: 75, grades: { "A": 65, "A+": 70 } }',
+            '{ candidates: 100, at_least: { "A": 10 } }',
+            [(2, "scale", "grades_order"), (3, "published.at_least", "too_short")],
+        ),
+        (
+            '{ max: 60, grades: { "A": 65, "C": 46 } }',
+            '{ candidates: 100, at_least: { "A": 10, "C": 100 } }',
+            [(2, "scale", "grades_order"), (3, "published", "count_too_high")],
+        ),
+        (
+            '{ max: 75, grades: { "A": 65, "C": 46 } }',
+            '{ candidates: 100, at_least: { "A": 10, "B": 50 } }',
+            [(3, "published", "unknown_grade")],
+        ),
+        (
+            '{ max: 75, grades: { "A": 65, "C": 46 } }',
+            '{ candidates: 100, at_least: { "C": 10, "A": 50 } }',
+            [(3, "published", "published_order")],
+        ),
+        (
+            None,
+            '{ candidates: 100, at_least: { "A": 10, "C": 50 } }',
+            [(2, "published", "published_without_scale")],
+        ),
+    ],
+)
+def test_scale_and_published_results_are_checked(
+    tmp_path: Path,
+    scale: str | None,
+    published: str,
+    expected: list[tuple[int, str, str]],
+) -> None:
+    file = write_test(
+        tmp_path,
+        "  - { slug: q1, kind: single_choice, topic: maps, prompt: x, options: [a, b], answer: A }\n",
+    )
+    exam = 'name: { uz: "Imtihon", ru: "Экзамен" }\n'
+    if scale is not None:
+        exam += f"scale: {scale}\n"
+    (tmp_path / "ex" / "exam.yaml").write_text(exam + f"published: {published}\n")
+
+    assert errors(file) == expected
+
+
 def test_a_test_must_sit_in_its_exam_and_subject_folder(tmp_path: Path) -> None:
     file = write_test(
         tmp_path,

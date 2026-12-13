@@ -1,1 +1,7 @@
 name: { uz: "Namunaviy imtihon", ru: "Пример экзамена" }
+scale:
+  max: 100
+  grades: { "A": 80, "B": 60, "C": 40 }
+published:
+  candidates: 20000
+  at_least: { "A": 1500, "B": 6000, "C": 13000 }
