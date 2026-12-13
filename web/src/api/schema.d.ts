@@ -175,6 +175,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/attempts/{attempt_id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Grade */
+        get: operations["get_grade_api_attempts__attempt_id__grade_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/telegram": {
         parameters: {
             query?: never;
@@ -268,6 +285,25 @@ export interface components {
             duration_minutes: number;
             scoring: components["schemas"]["ScoringOut"];
         };
+        /** Compared */
+        Compared: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "compared";
+            /** Better Than */
+            better_than: number;
+            /** Needed */
+            needed: number | null;
+        };
+        /** Cut */
+        Cut: {
+            /** Grade */
+            grade: string;
+            /** Score */
+            score: number;
+        };
         /** DevLoginIn */
         DevLoginIn: {
             /** Platform */
@@ -275,6 +311,22 @@ export interface components {
         };
         /** @enum {string} */
         ErrorCode: "test_not_found" | "attempt_not_found" | "attempt_submitted" | "attempt_open" | "bad_answer";
+        Grade: components["schemas"]["NoGrade"] | components["schemas"]["Waiting"] | components["schemas"]["Compared"] | components["schemas"]["Graded"];
+        /** Graded */
+        Graded: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "graded";
+            /** Better Than */
+            better_than: number;
+            /** Score */
+            score: number;
+            /** Grade */
+            grade: string | null;
+            lowest: components["schemas"]["Cut"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -339,6 +391,19 @@ export interface components {
             uz: string;
             /** Ru */
             ru: string;
+        };
+        /** NoGrade */
+        NoGrade: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "none";
+            /**
+             * Reason
+             * @enum {string}
+             */
+            reason: "retake" | "changed";
         };
         /** OpenAttempt */
         OpenAttempt: {
@@ -505,6 +570,16 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** Waiting */
+        Waiting: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            state: "waiting";
+            /** Needed */
+            needed: number;
         };
         /** WrittenOut */
         WrittenOut: {
@@ -928,6 +1003,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_grade_api_attempts__attempt_id__grade_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attempt_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grade"];
                 };
             };
             /** @description Not Found */

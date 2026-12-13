@@ -1,8 +1,10 @@
 from collections import Counter, defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal
+from datetime import datetime
+from typing import Annotated, Literal, cast
 
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -11,12 +13,13 @@ from sqlalchemy.orm import defer
 from app.attempts.grading import is_correct
 from app.attempts.models import Attempt, AttemptAnswer
 from app.attempts.schemas import Answer, test_path
-from app.attempts.service import copy_test, seconds_taken
+from app.attempts.service import AttemptError, attempt_of, copy_test, seconds_taken
 from app.exams.models import Exam, Subject, Test
 from app.exams.schemas import Published, Scale
 from app.grades import rasch
 from app.grades.models import Calibration
 
+MIN_COMPARED = 30
 MIN_CALIBRATED = 100
 MIN_ANSWERED = 0.5  # of the items
 # Over this share right in under this share of the time limit: answers known in advance.
@@ -71,12 +74,22 @@ async def calibrate(db: AsyncSession) -> list[Summary]:
         exam_scale = None
         if scale is not None and published is not None:
             exam_scale = exam_scale_of(
-                Scale.model_validate(scale), Published.model_validate(published)
+                stored_scale(scale), Published.model_validate(published)
             )
         path = test_path(exam, subject, test)
         summaries.append(await calibrate_test(db, test_id, path, exam_scale))
     await db.commit()
     return summaries
+
+
+def stored_scale(value: dict[str, object]) -> Scale:
+    # JSONB doesn't keep an object's key order
+    grades = sorted(
+        cast(dict[str, int], value["grades"]).items(),
+        key=lambda grade: grade[1],
+        reverse=True,
+    )
+    return Scale.model_validate({**value, "grades": dict(grades)})
 
 
 def exam_scale_of(scale: Scale, published: Published) -> ExamScale:
@@ -142,7 +155,7 @@ async def calibrate_test(
             exam_scale.line, [estimate.theta_by_score[s] for s in scores]
         )
         points = [
-            round(min(max(line.intercept + line.slope * theta, 0.0), exam_scale.max), 1)
+            round(min(max(line.intercept + line.slope * theta, 0.0), exam_scale.max), 2)
             for theta in estimate.theta_by_score
         ]
 
@@ -219,3 +232,105 @@ def render(summaries: list[Summary]) -> str:
                 f"  flagged {flag.unit}: outfit {flag.outfit:.2f}, correlation {correlation}"
             )
     return "\n".join(lines) if lines else "no tests"
+
+
+class NoGrade(BaseModel):
+    state: Literal["none"]
+    reason: Literal["retake", "changed"]
+
+
+class Waiting(BaseModel):
+    state: Literal["waiting"]
+    needed: int
+
+
+class Compared(BaseModel):
+    state: Literal["compared"]
+    better_than: int  # percent
+    needed: int | None  # None if the exam has no scale
+
+
+class Cut(BaseModel):
+    grade: str
+    score: int
+
+
+class Graded(BaseModel):
+    state: Literal["graded"]
+    better_than: int
+    score: float
+    grade: str | None  # None below the lowest grade
+    lowest: Cut
+
+
+type Grade = Annotated[
+    NoGrade | Waiting | Compared | Graded, Field(discriminator="state")
+]
+
+
+async def grade(
+    db: AsyncSession, user_id: int, attempt_id: int, now: datetime
+) -> Grade:
+    attempt = await attempt_of(db, user_id, attempt_id, now)
+    if attempt.submitted_at is None:
+        raise AttemptError("attempt_open", "Submit the attempt first")
+    if attempt.test_id is None:
+        return NoGrade(state="none", reason="changed")
+    first = await db.scalar(
+        select(Attempt.id)
+        .where(
+            Attempt.user_id == user_id,
+            Attempt.test_id == attempt.test_id,
+            Attempt.submitted_at.is_not(None),
+        )
+        .order_by(Attempt.started_at)
+        .limit(1)
+    )
+    if first != attempt.id:
+        return NoGrade(state="none", reason="retake")
+
+    row = (
+        await db.execute(
+            select(Calibration, Exam.scale)
+            .join(Test, Calibration.test_id == Test.id)
+            .join(Subject, Test.subject_id == Subject.id)
+            .join(Exam, Subject.exam_id == Exam.id)
+            .where(Calibration.test_id == attempt.test_id)
+        )
+    ).one_or_none()
+    if row is None:  # not calibrated since the test was imported
+        return Waiting(state="waiting", needed=MIN_COMPARED)
+    calibration, scale = row
+
+    answers = await db.execute(
+        select(AttemptAnswer.unit, AttemptAnswer.correct).where(
+            AttemptAnswer.attempt_id == attempt.id
+        )
+    )
+    correct = {unit: c for unit, c in answers}
+    if correct.keys() != set(calibration.units):
+        return NoGrade(state="none", reason="changed")
+
+    counts = calibration.counts
+    total = sum(counts)
+    if total < MIN_COMPARED:
+        return Waiting(state="waiting", needed=MIN_COMPARED - total)
+
+    raw = sum(1 for c in correct.values() if c)
+    better_than = round(100 * sum(counts[:raw]) / total)
+    if calibration.points is None or scale is None:
+        needed = None
+        if scale is not None and total < MIN_CALIBRATED:
+            needed = MIN_CALIBRATED - total
+        return Compared(state="compared", better_than=better_than, needed=needed)
+
+    score = calibration.points[raw]
+    cuts = list(stored_scale(scale).grades.items())
+    reached = next((name for name, cut in cuts if score >= cut), None)
+    return Graded(
+        state="graded",
+        better_than=better_than,
+        score=score,
+        grade=reached,
+        lowest=Cut(grade=cuts[-1][0], score=cuts[-1][1]),
+    )

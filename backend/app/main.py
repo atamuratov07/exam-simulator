@@ -11,6 +11,7 @@ from app.core.db import DB
 from app.core.errors import add_error_handlers
 from app.core.logs import RequestLogMiddleware, configure_logging, configure_sentry
 from app.exams.routes import router as exams_router
+from app.grades.routes import router as grades_router
 from app.telegram.routes import router as telegram_router
 
 configure_logging()
@@ -26,7 +27,13 @@ app.add_middleware(RequestLogMiddleware)
 add_error_handlers(app)
 app.add_exception_handler(AttemptError, attempt_error)
 
-for router in (auth_router, exams_router, attempts_router, telegram_router):
+for router in (
+    auth_router,
+    exams_router,
+    attempts_router,
+    grades_router,
+    telegram_router,
+):
     app.include_router(router)
 
 # nginx serves media in production.
