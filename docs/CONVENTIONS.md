@@ -28,6 +28,7 @@ Code is organised by feature. Each feature owns its kind of content end to end: 
 10. **Interface text is translated, content is not.** Every visible string in `web/` goes through a feature's `t()` with `uz` and `ru` catalogs. The interface follows Telegram's language until the student picks one, which is stored on the user and returned by `/api/me`. A test's text is shown in its own `language`.
 11. **The Telegram webhook trusts nothing without its secret.** Requests whose `X-Telegram-Bot-Api-Secret-Token` header doesn't match `WEBHOOK_SECRET` get 403.
 12. **Traffic limits are set in nginx,** keyed by the `Authorization` header for API calls and by IP address for login and the webhook. Answer saving starts at 30 requests per 10 seconds per token and is adjusted from the logs once real students use it. Limits that are product rules, such as one active attempt per test, belong in the services and the database.
+13. **Grades follow the exam's official method and are recomputed, never stored per attempt.** `cli calibrate` runs nightly and keeps one row per test: for each raw score, how many counted students got it and, for an exam with a `scale`, its approximate score. The results screen reads that row, so a percentile or score can change overnight as more students take the test. Only a student's first submitted attempt at a test is placed; a retake, or an attempt whose test has changed since, gets none.
 
 ## Variants
 
