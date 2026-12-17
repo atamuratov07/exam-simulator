@@ -56,7 +56,7 @@ topics:
 exam: national-certificate # groups tests of one exam
 subject: geography
 slug: 2026-10-23 # unique within exam and subject
-title: "23-oktabr varianti"
+title: "23-oktabr, 2026"
 source: "A. Karimov" # authors or organisation named on the paper
 language: uz # content language: uz, ru, en, kaa
 duration_minutes: 150
