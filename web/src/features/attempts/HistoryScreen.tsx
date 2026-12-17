@@ -33,8 +33,12 @@ export function HistoryScreen() {
 			)}
 			{submitted.length > 0 && (
 				<ul className='flex flex-col gap-3'>
-					{submitted.map(attempt => (
-						<li key={attempt.id}>
+					{submitted.map((attempt, i) => (
+						<li
+							key={attempt.id}
+							className='motion-safe:animate-rise'
+							style={{ '--i': i } as React.CSSProperties}
+						>
 							<Link
 								to='/attempts/$attemptId/results'
 								params={{ attemptId: attempt.id }}

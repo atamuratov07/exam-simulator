@@ -83,7 +83,7 @@ export function TestIntro() {
 				<BackButton />
 			</header>
 			<main className='mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-none sm:pt-8'>
-				<section className='overflow-hidden rounded-2xl bg-card text-center shadow-[inset_0_0_0_1.5px_var(--color-test-edge)]'>
+				<section className='overflow-hidden rounded-2xl motion-safe:animate-rise bg-card text-center shadow-[inset_0_0_0_1.5px_var(--color-test-edge)]'>
 					<div className='flex flex-col gap-1.5 bg-test px-6 py-5 text-on-test'>
 						<p className='text-[0.8125rem] font-semibold text-balance text-on-test/85 sm:text-sm'>
 							{test.exam[language()]} · {test.subject[language()]}

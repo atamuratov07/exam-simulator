@@ -25,6 +25,12 @@
 			opacity: 0;
 		}
 	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 1.25rem;
+		}
+	}
 	@keyframes burst {
 		from {
 			opacity: 0;
@@ -45,6 +51,8 @@
 }
 
 @theme inline {
+	--animate-rise: rise 0.4s cubic-bezier(0.2, 0.7, 0.3, 1)
+		calc(min(var(--i, 0), 8) * 60ms) backwards;
 	--color-correct: var(--correct);
 	--color-wrong: var(--destructive);
 	--color-flag: var(--flag);

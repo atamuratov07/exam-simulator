@@ -148,12 +148,14 @@ export function HomeScreen() {
 		<Screen>
 			{open.length > 0 && (
 				<div className='grid gap-3 sm:grid-cols-2'>
-					{open.map(attempt => (
-						<InProgress
+					{open.map((attempt, i) => (
+						<div
 							key={attempt.id}
-							attempt={attempt}
-							now={attempts.data.now}
-						/>
+							className='grid motion-safe:animate-rise'
+							style={{ '--i': i } as React.CSSProperties}
+						>
+							<InProgress attempt={attempt} now={attempts.data.now} />
+						</div>
 					))}
 				</div>
 			)}
@@ -163,12 +165,19 @@ export function HomeScreen() {
 						{group.heading}
 					</h2>
 					<div className='grid gap-3 sm:grid-cols-2'>
-						{group.tests.map(test => (
-							<TestCard
+						{group.tests.map((test, i) => (
+							<div
 								key={test.id}
-								test={test}
-								score={score(lastResult.get(test.id))}
-							/>
+								className='grid motion-safe:animate-rise'
+								style={
+									{ '--i': open.length + i } as React.CSSProperties
+								}
+							>
+								<TestCard
+									test={test}
+									score={score(lastResult.get(test.id))}
+								/>
+							</div>
 						))}
 					</div>
 				</section>
