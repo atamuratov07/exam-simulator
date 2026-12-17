@@ -25,7 +25,7 @@ TIME = re.compile(r"(\d{1,2})\s*[:.]\s*(\d{2})")
 TYPED_COORDINATE = re.compile(
     r"(\d{1,3})\s*°?\s*(?:(\d{1,2})\s*'?)?\s*([NSEW])", re.IGNORECASE
 )
-SET_SEPARATOR = re.compile(r"[,;]")
+SET_SEPARATOR = re.compile(r"[\s,;]va\s|[,;]", re.IGNORECASE)
 
 
 def accepts(key: Answer, value: str) -> bool:
@@ -60,8 +60,10 @@ def is_correct(key: Answer, value: str | None) -> bool:
             typed = parse_coordinate(value)
             return typed is not None and typed == parse_coordinate(key.value)
         case SetAnswer():
-            items = {normalize(v) for v in key.value}
-            return split_set(value, spaced=any(" " in i for i in items)) == items
+            # An item may itself contain "va", so the key is split like the answer.
+            items = split_set(",".join(key.value), spaced=True)
+            spaced = any(" " in normalize(v) for v in key.value)
+            return split_set(value, spaced=spaced) == items
         case TextAnswer():
             typed = normalize(value)
             return typed in {normalize(a) for a in key.accept} and typed not in {

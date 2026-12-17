@@ -181,7 +181,7 @@ All values are written as strings in quotes when in doubt. The loader reads ever
 - **Numbers** accept a decimal comma or point, spaces as thousand separators, a typographic minus, `2` and `3` for `²` and `³`, and the unit written or left out. Any other unit makes the answer wrong.
 - **Times** accept `9:05`, `09:05` and `9.05`.
 - **Coordinates** accept `°`, `'` or `′` between the numbers, or only spaces (`42 30 E`), and a lowercase hemisphere letter.
-- **Sets** are typed with commas or semicolons between the items; spaces separate them too when no item contains a space. Each item is compared like text.
+- **Sets** are typed with commas, semicolons or the word `va` between the items; spaces separate them too when no item contains a space. Each item is compared like text.
 - **Text** is normalised before comparing: lowercase, every apostrophe form (`'`, `ʻ`, `‘`, `’`, `ʼ`, a backtick, `′`) turned into `'`, runs of spaces collapsed, spaces around hyphens removed, trailing punctuation removed.
 - **Review** shows the expected answer as written in the file: a number with its tolerance and unit, a set joined with commas, the first `accept` variant for text.
 - **Typos** are not accepted; a missing spelling is added to `accept`.

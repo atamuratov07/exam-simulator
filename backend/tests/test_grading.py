@@ -14,6 +14,9 @@ TIME = SPEC.validate_python({"kind": "time", "value": "09:05"})
 POINT = SPEC.validate_python({"kind": "coordinate", "value": "41°30' N"})
 LAKES = SPEC.validate_python({"kind": "set", "value": ["I", "III"]})
 RIVERS = SPEC.validate_python({"kind": "set", "value": ["Amu Darya", "Syr Darya"]})
+COUNTRIES = SPEC.validate_python(
+    {"kind": "set", "value": ["Bosniya va Gersegovina", "Serbiya"]}
+)
 CITY = SPEC.validate_python(
     {"kind": "text", "accept": ["Farg'ona", "Sankt-Peterburg"], "reject": ["Fargona"]}
 )
@@ -42,6 +45,7 @@ CITY = SPEC.validate_python(
         (LAKES, "III, I", True),
         (LAKES, "i iii", True),
         (LAKES, "I, II, III", False),
+        (COUNTRIES, "Serbiya va Bosniya va Gersegovina", True),
         (RIVERS, "syr darya; Amu Darya", True),
         (RIVERS, "Amu Darya Syr Darya", False),
         (CITY, "farg\u2018ona.", True),  # Uzbek o' typed with a quotation mark
