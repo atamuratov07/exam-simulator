@@ -219,7 +219,7 @@ function InProgress({ attempt, now }: { attempt: OpenAttempt; now: string }) {
 			<div className='flex flex-col gap-1'>
 				<span
 					lang={attempt.test.language}
-					className='text-xl font-extrabold'
+					className='text-lg font-extrabold'
 				>
 					{attempt.test.title}
 				</span>

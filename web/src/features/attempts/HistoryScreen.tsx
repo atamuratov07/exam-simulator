@@ -43,7 +43,7 @@ export function HistoryScreen() {
 								<div className='flex min-w-0 flex-1 flex-col gap-1'>
 									<span
 										lang={attempt.test.language}
-										className='text-lg font-bold'
+										className='font-bold sm:text-lg'
 									>
 										{attempt.test.title}
 									</span>

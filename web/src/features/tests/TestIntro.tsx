@@ -83,45 +83,43 @@ export function TestIntro() {
 				<BackButton />
 			</header>
 			<main className='mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:flex-none sm:pt-8'>
-				<section className='relative flex overflow-hidden rounded-3xl bg-booklet text-on-booklet shadow-[inset_0_-4px_0_var(--color-booklet-edge)]'>
-					<span
-						aria-hidden='true'
-						className='absolute inset-y-0 start-0 w-3.5 bg-booklet-spine shadow-[inset_-1.5px_0_0_var(--booklet-edge),inset_0_-4px_0_var(--booklet-edge)]'
-					/>
-					<div className='flex flex-1 flex-col items-center gap-7 px-8 pt-10 pb-11 text-center'>
-						<div
-							className='flex flex-col items-center gap-2'
+				<section className='overflow-hidden rounded-2xl bg-card text-center shadow-[inset_0_0_0_1.5px_var(--color-test-edge)]'>
+					<div className='flex flex-col gap-1.5 bg-test px-6 py-5 text-on-test'>
+						<p className='text-[0.8125rem] font-semibold text-balance text-on-test/85 sm:text-sm'>
+							{test.exam[language()]} · {test.subject[language()]}
+						</p>
+						<h1
 							lang={test.language}
+							className='text-xl font-black tracking-tight text-balance sm:text-2xl'
 						>
-							<h1 className='text-3xl font-black tracking-tight text-balance'>
-								{test.title}
-							</h1>
-							{test.source && (
-								<p className='font-semibold text-on-booklet/80'>
-									{test.source}
-								</p>
-							)}
-							{test.language !== language() && (
-								<span className='rounded-md bg-on-booklet/15 px-2 py-0.5 text-sm font-semibold'>
-									{CONTENT_LANGUAGES[test.language]}
-								</span>
-							)}
-						</div>
-						<span
-							aria-hidden='true'
-							className='h-0.5 w-16 rounded-full bg-on-booklet/25'
-						/>
+							{test.title}
+						</h1>
+					</div>
+					<div className='flex flex-col items-center gap-6 px-6 pt-7 pb-9'>
 						<div className='flex flex-col gap-1'>
-							<p className='text-3xl font-extrabold'>
+							<p className='text-2xl font-extrabold sm:text-3xl'>
 								{formatDuration(test.duration_minutes * 60)}
 							</p>
-							<p className='text-xl font-bold text-on-booklet/75'>
+							<p className='text-lg font-bold text-muted-foreground sm:text-xl'>
 								{t('questions', { count: test.question_count })}
 							</p>
 						</div>
-						<p className='font-medium text-pretty text-on-booklet/75'>
+						<p className='text-sm font-medium text-pretty text-muted-foreground sm:text-base'>
 							{t('note')}
 						</p>
+						{(test.source || test.language !== language()) && (
+							<div
+								lang={test.language}
+								className='flex flex-wrap items-center justify-center gap-2 text-sm font-semibold text-muted-foreground'
+							>
+								{test.source}
+								{test.language !== language() && (
+									<span className='rounded-md bg-muted px-2 py-0.5 text-foreground'>
+										{CONTENT_LANGUAGES[test.language]}
+									</span>
+								)}
+							</div>
+						)}
 					</div>
 				</section>
 				<Button
