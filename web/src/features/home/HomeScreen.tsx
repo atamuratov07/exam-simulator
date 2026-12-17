@@ -70,10 +70,10 @@ type Group = { key: string; heading: string; tests: TestSummary[] }
 function groupBySubject(tests: TestSummary[]): Group[] {
 	const groups = new Map<string, Group>()
 	for (const test of tests) {
-		const key = test.subject.uz
+		const key = `${test.exam.uz} ${test.subject.uz}`
 		const group = groups.get(key) ?? {
 			key,
-			heading: test.subject[language()],
+			heading: `${test.exam[language()]} · ${test.subject[language()]}`,
 			tests: [],
 		}
 		group.tests.push(test)
@@ -159,11 +159,9 @@ export function HomeScreen() {
 			)}
 			{groups.map(group => (
 				<section key={group.key} className='flex flex-col gap-3'>
-					{groups.length > 1 && (
-						<h2 className='px-1 text-xl font-extrabold'>
-							{group.heading}
-						</h2>
-					)}
+					<h2 className='px-1 font-extrabold text-balance sm:text-lg'>
+						{group.heading}
+					</h2>
 					<div className='grid gap-3 sm:grid-cols-2'>
 						{group.tests.map(test => (
 							<TestCard
