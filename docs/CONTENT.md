@@ -61,6 +61,7 @@ source: "A. Karimov" # authors or organisation named on the paper
 language: uz # content language: uz, ru, en, kaa
 duration_minutes: 150
 scoring: per_item # one point per single choice, matching item and written part
+channels: ["@examples"] # optional: students join these before starting
 
 items:
   - slug: q01
@@ -151,6 +152,7 @@ Items are numbered in file order; each matching item and each written question t
 - A question's `slug` names that question for good, because answers are compared across all students by slug. Fixing a typo or a wrong answer keeps the slug; a question rewritten to ask something else gets a new one.
 - `source`: who made the test, as named on the paper (authors, a publisher or a learning centre). Shown on the test card.
 - `scoring`: a method name (`per_item`), or a mapping with `method` and that method's own parameters.
+- `channels`: public Telegram channels, by `@username`, that a student must join before starting the test. The bot must be an admin of each; see the channel gate in [DEPLOY.md](DEPLOY.md). Leave it out for a test anyone can start.
 - `topic`: one slug from the exam and subject's `topics.yaml`. On a matching group it covers all its items.
 - `options`: 2 to 6 strings, shown with letters A to F, on single choice questions and matching groups. When the question's image already shows the options, write `option_count` (2 to 6) instead and only the letters are shown. `answer` is a letter.
 - `image`: a path relative to the YAML file, inside the test's folder: written with `/`, never `..` or an absolute path, PNG, JPEG or WebP. Every question kind may have one; a matching group may have one for the whole group. When the image shows the whole question exactly as printed (formulas, a map, a table), `prompt` may be left out. Every question has a `prompt`, an `image` or both.

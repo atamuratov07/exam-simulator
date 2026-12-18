@@ -29,6 +29,7 @@ Code is organised by feature. Each feature owns its kind of content end to end: 
 11. **The Telegram webhook trusts nothing without its secret.** Requests whose `X-Telegram-Bot-Api-Secret-Token` header doesn't match `WEBHOOK_SECRET` get 403.
 12. **Traffic limits are set in nginx,** keyed by the `Authorization` header for API calls and by IP address for login and the webhook. Answer saving starts at 30 requests per 10 seconds per token and is adjusted from the logs once real students use it. Limits that are product rules, such as one active attempt per test, belong in the services and the database.
 13. **Grades follow the exam's official method and are recomputed, never stored per attempt.** `cli calibrate` runs nightly and keeps one row per test: for each raw score, how many counted students got it and, for an exam with a `scale`, its approximate score. The results screen reads that row, so a percentile or score can change overnight as more students take the test. Only a student's first submitted attempt at a test is placed; a retake, or an attempt whose test has changed since, gets none.
+14. **A test may require joining Telegram channels.** Membership is checked with `getChatMember`. The test page asks `GET /api/tests/{id}/channels` when it opens, and again when the app comes back to the foreground or the student says they joined, and shows the channels to join in place of Start. That check only decides what the page shows: starting a new attempt checks again and refuses with `channels_required` (403), while an open attempt always resumes. Each channel's title and picture come from `GET /api/channels/{username}`, which answers only for channels some test lists, keeps the result in memory for an hour, and passes the picture as a data URL, because Telegram's file URLs carry the bot token. A check that fails, because Telegram doesn't answer or the bot isn't an admin, lets the student in and reports to Sentry, so a broken setup never locks students out. A user without a Telegram identity (the development user) is let in. The attempts service gets the check as a function from its route, so it imports nothing from the Telegram integration.
 
 ## Variants
 
@@ -80,10 +81,11 @@ Stored per student: the internal id, Telegram's user id in `identities`, first a
 | `attempt_started`   | an attempt starts                    | `test`                                    |
 | `attempt_submitted` | submitted by the student or deadline | `test`, `score`, `max`, `seconds`, `auto` |
 | `attempt_discarded` | an open attempt is discarded         | `test`                                    |
+| `gate_shown`        | a start is refused for a channel     | `test`, `channel`                         |
 | `review_opened`     | a submitted attempt's results load   | `test`                                    |
 | `link_opened`       | an outbound link is followed         | `target`                                  |
 
-Outbound links go through `GET /go/<target>`, which records `link_opened` and redirects, so no tracking runs in the browser. Sources are tracked with Telegram start parameters: `https://t.me/<bot>?startapp=<source>` puts `<source>` into the init data.
+Outbound links go through `GET /go/<target>`, which records `link_opened` and redirects, so no tracking runs in the browser. Channel links on the test page open `t.me` directly, because Telegram opens only `t.me` addresses inside the app. Sources are tracked with Telegram start parameters: `https://t.me/<bot>?startapp=<source>` puts `<source>` into the init data.
 
 **Reports.** `cli report --from <date> --to <date>` prints numbers for the local days from and to, both included, in total and per source. The source is the `start_param` of a user's first launch, `direct` without one; deleted users' attempts and events count only in the total. The definitions are fixed here so numbers from different periods compare:
 
@@ -118,7 +120,7 @@ Outbound links go through `GET /go/<target>`, which records `link_opened` and re
 - An image's box takes its stored width and height before it loads, so text never jumps when an image arrives.
 - Bookmarks, crossed-out options and the hidden timer never affect the score, so they stay on the device, in `localStorage` under `attempt:<id>`. Home removes the keys of attempts that are no longer open, and results remove their own.
 - The countdown never reads the device's clock. The attempt response carries `deadline_at` and the server's `now`; the client takes the difference once and counts it down with `performance.now()`, so a phone set to the wrong time still shows the right remaining time. The app reloads the attempt whenever it comes back to the foreground, because a suspended WebView may stop that clock. Reaching zero submits once every pending save has finished; the server's deadline decides either way.
-- Every Telegram API call (login data, theme, BackButton, viewport, safe areas) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
+- Every Telegram API call (login data, theme, BackButton, viewport, safe areas, opening `t.me` links) goes through `shared/telegram.ts`, which has a plain browser fallback for each, so the app also runs outside Telegram once another login method exists. In a plain browser it mocks Telegram's environment so the SDK runs, and the app logs in through the development login. The viewport is only expanded, never mounted: mounting waits for an answer some clients never send, so heights come from CSS `dvh` units.
 - shadcn/ui on Base UI provides buttons and behaviour-heavy primitives (menu, drawer, dialog), Sonner the toasts and Lucide the icons. Their files live in `shared/ui`, and their colour variables map to the app's palette in `index.css`. Exam components (options, the question grid, the timer, answer inputs) are the app's own.
 - `pnpm gen:api` rebuilds the API types from the backend's OpenAPI schema, which `python -m app.cli openapi` prints without starting a server. `pnpm check:api` fails if the committed file differs; CI runs it. Requests go through the typed `openapi-fetch` client, so a renamed route or a changed body or response fails the type check. TypeScript stays on 5.x until `openapi-typescript` supports 7, which no longer ships the compiler API it uses.
 - Each feature declares its strings with `catalog({ uz, ru })`. Both languages have the same keys, so a missing translation fails the type check.
@@ -155,6 +157,7 @@ uv run python -m app.cli import ../../exam-content/<path>.yaml
 uv run python -m app.cli report --from 2026-12-01 --to 2026-12-31
 uv run python -m app.cli calibrate              # nightly: percentiles, grades, flagged questions
 uv run python -m app.cli delete-user <telegram id> [--purge]
+uv run python -m app.cli channel @<username>     # can the bot check this channel's members?
 cd ../web
 pnpm dev
 pnpm gen:api                                    # after changing an API schema
