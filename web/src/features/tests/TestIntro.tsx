@@ -1,14 +1,20 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from '@tanstack/react-router'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+	Link,
+	useNavigate,
+	useParams,
+	useRouteContext,
+} from '@tanstack/react-router'
 import { toast } from 'sonner'
 
-import { client, data } from '@/shared/api'
+import { ApiError, client, data } from '@/shared/api'
 import { BackButton } from '@/shared/BackButton'
 import { catalog, language } from '@/shared/i18n'
 import { PageLoading, Spinner } from '@/shared/Loading'
 import { formatDuration } from '@/shared/time'
 import { Button } from '@/shared/ui/button'
 
+import { ChannelGate } from './ChannelGate'
 import { CONTENT_LANGUAGES } from './languages'
 import { useTests } from './useTests'
 
@@ -20,6 +26,8 @@ const t = catalog({
 		notFound: "Bunday test yo'q.",
 		home: 'Bosh sahifa',
 		questions: { other: '{count} ta savol' },
+		check: "A'zo bo'ldim",
+		notJoined: "Siz hali a'zo bo'lmagansiz.",
 	},
 	ru: {
 		note: 'Время идёт, даже если закрыть приложение.',
@@ -33,6 +41,8 @@ const t = catalog({
 			many: '{count} вопросов',
 			other: '{count} вопроса',
 		},
+		check: 'Проверить подписку',
+		notJoined: 'Вы ещё не подписались.',
 	},
 })
 
@@ -41,6 +51,30 @@ export function TestIntro() {
 	const tests = useTests()
 	const queryClient = useQueryClient()
 	const navigate = useNavigate()
+	const name = useRouteContext({
+		from: '/tests/$testId',
+		select: context => context.me.first_name,
+	})
+	const channels = tests.data?.find(test => test.id === testId)?.channels ?? []
+	// Only shows the gate; starting checks again. A failed check shows Start, as the server lets the student in then.
+	const gate = useQuery({
+		queryKey: ['gate', testId],
+		queryFn: () =>
+			data(
+				client.GET('/api/tests/{test_id}/channels', {
+					params: { path: { test_id: testId } },
+				}),
+			),
+		enabled: channels.length > 0,
+		retry: false,
+	})
+	const missing = gate.data?.missing ?? []
+	const check = useMutation({
+		mutationFn: () => gate.refetch(),
+		onSuccess: result => {
+			if (result.data?.missing.length) toast.error(t('notJoined'))
+		},
+	})
 	const start = useMutation({
 		mutationFn: () =>
 			data(
@@ -58,7 +92,12 @@ export function TestIntro() {
 				replace: true,
 			})
 		},
-		onError: () => toast.error(t('startFailed')),
+		onError: error => {
+			// The student left a channel since the page checked.
+			if (error instanceof ApiError && error.code === 'channels_required')
+				void gate.refetch()
+			else toast.error(t('startFailed'))
+		},
 	})
 
 	if (!tests.data) return <PageLoading />
@@ -122,15 +161,34 @@ export function TestIntro() {
 						)}
 					</div>
 				</section>
-				<Button
-					size='lg'
-					className='mt-auto w-full sm:mt-0'
-					disabled={start.isPending}
-					onClick={() => start.mutate()}
-				>
-					{start.isPending && <Spinner />}
-					{t('start')}
-				</Button>
+				{missing.length > 0 ? (
+					<>
+						<ChannelGate
+							name={name}
+							channels={channels}
+							missing={missing}
+						/>
+						<Button
+							size='lg'
+							className='mt-auto w-full sm:mt-0'
+							disabled={check.isPending}
+							onClick={() => check.mutate()}
+						>
+							{check.isPending && <Spinner />}
+							{t('check')}
+						</Button>
+					</>
+				) : (
+					<Button
+						size='lg'
+						className='mt-auto w-full sm:mt-0'
+						disabled={start.isPending || gate.isLoading}
+						onClick={() => start.mutate()}
+					>
+						{(start.isPending || gate.isLoading) && <Spinner />}
+						{t('start')}
+					</Button>
+				)}
 			</main>
 		</div>
 	)

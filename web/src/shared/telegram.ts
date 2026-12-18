@@ -6,6 +6,7 @@ import {
 	isTMA,
 	miniApp,
 	mockTelegramEnv,
+	openTelegramLink,
 	retrieveLaunchParams,
 	retrieveRawInitData,
 	swipeBehavior,
@@ -113,6 +114,11 @@ export function showBackButton(visible: boolean): void {
 export function onBackButton(listener: () => void): () => void {
 	const subscribed = backButton.onClick.ifAvailable(listener)
 	return subscribed.ok ? subscribed.data : () => {}
+}
+
+export function openInTelegram(url: string): void {
+	if (insideTelegram) openTelegramLink.ifAvailable(url)
+	else window.open(url, '_blank', 'noopener')
 }
 
 export function guardExam(on: boolean): void {
