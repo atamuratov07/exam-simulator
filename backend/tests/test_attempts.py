@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attempts import service
@@ -13,12 +13,18 @@ from app.auth.models import Identity
 from app.auth.service import Profile, log_in
 from app.core.base import utcnow
 from app.events.models import Event
+from app.exams.models import Test
+from app.telegram import bot, channels
 from tests.test_exams_import import keys
 
 pytestmark = pytest.mark.anyio
 
 T0 = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
 DEADLINE = T0 + timedelta(minutes=30)
+
+
+async def open_gate(_channels: list[str]) -> list[str]:
+    return []
 
 
 async def student(db: AsyncSession, name: str) -> tuple[int, dict[str, str]]:
@@ -169,7 +175,7 @@ async def test_deadline_accepts_saves_for_the_grace_period_then_submits_lazily(
 ) -> None:
     user_id, _ = await student(db, "aziza")
 
-    first = (await service.start(db, user_id, test_id, T0)).attempt
+    first = (await service.start(db, user_id, test_id, T0, open_gate)).attempt
     assert first.deadline_at == DEADLINE
     in_grace, late = DEADLINE + timedelta(seconds=4), DEADLINE + timedelta(seconds=6)
     await service.save_answer(db, user_id, first.id, "q01", "A", in_grace)
@@ -179,10 +185,10 @@ async def test_deadline_accepts_saves_for_the_grace_period_then_submits_lazily(
     assert (first.submitted_at, first.score) == (DEADLINE, 1)
 
     second = (
-        await service.start(db, user_id, test_id, T0 + timedelta(hours=1))
+        await service.start(db, user_id, test_id, T0 + timedelta(hours=1), open_gate)
     ).attempt
     later = T0 + timedelta(days=2)
-    third = (await service.start(db, user_id, test_id, later)).attempt
+    third = (await service.start(db, user_id, test_id, later, open_gate)).attempt
     assert third.id not in {first.id, second.id}
     assert second.submitted_at == second.deadline_at
     listed = await service.list_attempts(db, user_id, later + timedelta(days=1))
@@ -206,11 +212,11 @@ async def test_discarding_deletes_an_open_attempt_so_the_test_starts_afresh(
     db: AsyncSession, test_id: int
 ) -> None:
     user_id, _ = await student(db, "aziza")
-    first = (await service.start(db, user_id, test_id, T0)).attempt
+    first = (await service.start(db, user_id, test_id, T0, open_gate)).attempt
     await service.save_answer(db, user_id, first.id, "q01", "A", T0)
 
     await service.discard(db, user_id, first.id, T0)
-    second = (await service.start(db, user_id, test_id, T0)).attempt
+    second = (await service.start(db, user_id, test_id, T0, open_gate)).attempt
     assert second.id != first.id
     assert await db.scalar(select(func.count()).select_from(AttemptAnswer)) == 0
     assert await events(db, "attempt_discarded") == [
@@ -219,3 +225,63 @@ async def test_discarding_deletes_an_open_attempt_so_the_test_starts_afresh(
     with pytest.raises(service.AttemptError) as raised:
         await service.discard(db, user_id, second.id, T0 + timedelta(days=1))
     assert raised.value.code == "attempt_submitted"
+
+
+async def test_channels_gate_a_new_attempt_but_never_an_open_one(
+    client: AsyncClient,
+    db: AsyncSession,
+    test_id: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gated = ["@first_channel", "@second_channel"]
+    await db.execute(update(Test).where(Test.id == test_id).values(channels=gated))
+    await db.commit()
+    token = await log_in(
+        db,
+        provider="telegram",
+        external_id="777",
+        profile=Profile(first_name="Ann"),
+        start_param=None,
+        platform=None,
+        now=utcnow(),
+    )
+    me = {"Authorization": f"Bearer {token}"}
+    statuses = {"@first_channel": "member", "@second_channel": "left"}
+
+    async def call(method: str, params: dict[str, Any], _timeout: float = 10) -> Any:
+        if method == "getChat":
+            return {"title": "First", "photo": {"small_file_id": "f1"}}
+        assert (method, params["user_id"]) == ("getChatMember", 777)
+        status = statuses[params["chat_id"]]
+        if status == "unreachable":
+            raise bot.BotApiError("getChatMember: Bad Request: chat not found")
+        return {"status": status}
+
+    async def download(_file_id: str, _timeout: float = 10) -> bytes:
+        return b"jpeg"
+
+    monkeypatch.setattr(bot, "call", call)
+    monkeypatch.setattr(bot, "download", download)
+    monkeypatch.setattr(channels, "_info", {})
+    start = f"/api/tests/{test_id}/attempts"
+
+    gate = await client.get(f"/api/tests/{test_id}/channels", headers=me)
+    assert gate.json() == {"missing": ["@second_channel"]}
+    info = await client.get("/api/channels/@first_channel", headers=me)
+    assert info.json() == {"title": "First", "photo": "data:image/jpeg;base64,anBlZw=="}
+    ungated = await client.get("/api/channels/@someone_else", headers=me)
+    assert ungated.status_code == 404
+
+    refused = await client.post(start, headers=me)
+    assert (refused.status_code, refused.json()["code"]) == (403, "channels_required")
+    assert await events(db, "gate_shown") == [
+        {"test": "example/geography/sample", "channel": "@second_channel"}
+    ]
+
+    statuses["@second_channel"] = "unreachable"
+    opened = await client.post(start, headers=me)
+    assert opened.status_code == 200
+
+    statuses["@first_channel"] = "left"
+    resumed = await client.post(start, headers=me)
+    assert resumed.json()["attempt"]["id"] == opened.json()["attempt"]["id"]

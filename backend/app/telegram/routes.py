@@ -3,14 +3,20 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field, ValidationError
+from sqlalchemy import select
 
+from app.auth.deps import CurrentUser
 from app.auth.routes import Platform, SessionOut
 from app.auth.service import Profile, find_user, log_in
 from app.core.base import utcnow
 from app.core.config import get_settings
 from app.core.db import DB
 from app.core.errors import AppError
+from app.exams.models import Test
+from app.exams.schemas import CHANNEL
+from app.telegram import channels
 from app.telegram.bot import language_for, start_reply
+from app.telegram.channels import ChannelInfo
 from app.telegram.init_data import InvalidInitData, verify_init_data
 
 router = APIRouter()
@@ -48,6 +54,26 @@ async def telegram_login(body: TelegramLoginIn, db: DB) -> SessionOut:
         now=now,
     )
     return SessionOut(token=token)
+
+
+class GateOut(BaseModel):
+    missing: list[str]
+
+
+@router.get("/api/tests/{test_id}/channels")
+async def test_channels(test_id: int, db: DB, user: CurrentUser) -> GateOut:
+    gated = await db.scalar(select(Test.channels).where(Test.id == test_id))
+    if gated is None:
+        raise AppError(404, "not_found", "Test not found")
+    return GateOut(missing=await channels.missing(db, user.id, gated) if gated else [])
+
+
+@router.get("/api/channels/{channel}")
+async def channel_info(channel: str, db: DB, _user: CurrentUser) -> ChannelInfo:
+    # Only channels a test asks for, so the bot never looks up whatever it is sent.
+    if not CHANNEL.fullmatch(channel) or not await channels.gated(db, channel):
+        raise AppError(404, "not_found", "Channel not found")
+    return await channels.info(channel, utcnow())
 
 
 class Chat(BaseModel):

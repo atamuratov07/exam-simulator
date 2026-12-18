@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Literal, assert_never, cast
@@ -23,8 +24,11 @@ type ErrorCode = Literal[
     "attempt_submitted",
     "attempt_open",
     "bad_answer",
+    "channels_required",
 ]
 type Fields = dict[str, object]
+# Given a test's channels, returns those the student hasn't joined.
+type Gate = Callable[[list[str]], Awaitable[list[str]]]
 
 
 class AttemptError(Exception):
@@ -155,7 +159,7 @@ async def close(db: AsyncSession, attempt: Attempt, at: datetime) -> None:
 
 
 async def start(
-    db: AsyncSession, user_id: int, test_id: int, now: datetime
+    db: AsyncSession, user_id: int, test_id: int, now: datetime, gate: Gate
 ) -> AttemptView:
     open_attempt = select(Attempt).where(
         Attempt.user_id == user_id,
@@ -164,7 +168,7 @@ async def start(
     )
     attempt = await settle(db, open_attempt, now)
     if attempt is None or attempt.submitted_at is not None:
-        attempt = await create(db, user_id, test_id, open_attempt, now)
+        attempt = await create(db, user_id, test_id, open_attempt, now, gate)
     return await view(db, attempt)
 
 
@@ -174,8 +178,15 @@ async def create(
     test_id: int,
     open_attempt: Select[Attempt],
     now: datetime,
+    gate: Gate,
 ) -> Attempt:
     copy = await copy_test(db, test_id)
+    channels = await db.scalar(select(Test.channels).where(Test.id == test_id))
+    if channels and (missing := await gate(channels)):
+        for channel in missing:
+            record(db, user_id, "gate_shown", now, test=copy.test.path, channel=channel)
+        await db.commit()
+        raise AttemptError("channels_required", "Join the test's channels first")
     attempt = Attempt(
         user_id=user_id,
         test_id=test_id,

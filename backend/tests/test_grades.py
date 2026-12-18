@@ -20,6 +20,7 @@ from app.grades.service import (
     calibrate,
     grade,
 )
+from tests.test_attempts import open_gate
 
 pytestmark = pytest.mark.anyio
 
@@ -54,7 +55,7 @@ async def take(
     db: AsyncSession, name: str, test: int, answers: dict[str, str], minutes: int
 ) -> tuple[int, int]:
     user_id = await user(db, name)
-    attempt = (await service.start(db, user_id, test, START)).attempt
+    attempt = (await service.start(db, user_id, test, START, open_gate)).attempt
     for unit, value in answers.items():
         await service.save_answer(db, user_id, attempt.id, unit, value, START)
     await service.submit(db, user_id, attempt.id, START + timedelta(minutes=minutes))

@@ -37,6 +37,7 @@ SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
 COORDINATE = re.compile(r"(\d{1,3})°\s*(?:(\d{1,2})['\u2032]\s*)?([NSEW])")
 IMAGE_PATH = re.compile(r"[\w.-]+(/[\w.-]+)*")
+CHANNEL = re.compile(r"@[A-Za-z][A-Za-z0-9_]{4,31}")
 
 
 def empty_to_none(value: str | None) -> str | None:
@@ -61,6 +62,14 @@ def check_image_path(path: str) -> str:
             "Write the image's path relative to this file, with / and without ..",
         )
     return path
+
+
+def check_channel(value: str) -> str:
+    if not CHANNEL.fullmatch(value):
+        raise PydanticCustomError(
+            "bad_channel", "Write a public channel's username, like @examples"
+        )
+    return value
 
 
 def check_time(value: str) -> str:
@@ -98,6 +107,7 @@ Slug = Annotated[
     str, StringConstraints(max_length=MAX_SLUG), AfterValidator(check_slug)
 ]
 ImagePath = Annotated[str, AfterValidator(check_image_path)]
+Channel = Annotated[str, AfterValidator(check_channel)]
 
 
 class Content(BaseModel):
@@ -359,6 +369,7 @@ class TestFile(Content):
         int, Field(ge=MIN_DURATION_MINUTES, le=MAX_DURATION_MINUTES)
     ]
     scoring: Scoring
+    channels: Annotated[list[Channel], AfterValidator(distinct)] = []
     items: Annotated[list[Question], Field(min_length=1)]
 
     @property

@@ -9,6 +9,7 @@ from app.auth.models import Identity, User
 from app.auth.service import Profile, log_in
 from app.events.service import record
 from app.reports.service import build, render
+from tests.test_attempts import open_gate
 
 pytestmark = pytest.mark.anyio
 
@@ -35,7 +36,7 @@ async def user(db: AsyncSession, name: str, source: str | None, at: datetime) ->
 async def take(
     db: AsyncSession, user_id: int, test: int, at: datetime, answers: dict[str, str]
 ) -> int:
-    attempt = await service.start(db, user_id, test, at)
+    attempt = await service.start(db, user_id, test, at, open_gate)
     for unit, value in answers.items():
         await service.save_answer(db, user_id, attempt.attempt.id, unit, value, at)
     return attempt.attempt.id

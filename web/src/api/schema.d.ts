@@ -209,6 +209,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tests/{test_id}/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Test Channels */
+        get: operations["test_channels_api_tests__test_id__channels_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/channels/{channel}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Channel Info */
+        get: operations["channel_info_api_channels__channel__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -285,6 +319,13 @@ export interface components {
             duration_minutes: number;
             scoring: components["schemas"]["ScoringOut"];
         };
+        /** ChannelInfo */
+        ChannelInfo: {
+            /** Title */
+            title: string | null;
+            /** Photo */
+            photo: string | null;
+        };
         /** Compared */
         Compared: {
             /**
@@ -310,7 +351,12 @@ export interface components {
             platform?: string | null;
         };
         /** @enum {string} */
-        ErrorCode: "test_not_found" | "attempt_not_found" | "attempt_submitted" | "attempt_open" | "bad_answer";
+        ErrorCode: "test_not_found" | "attempt_not_found" | "attempt_submitted" | "attempt_open" | "bad_answer" | "channels_required";
+        /** GateOut */
+        GateOut: {
+            /** Missing */
+            missing: string[];
+        };
         Grade: components["schemas"]["NoGrade"] | components["schemas"]["Waiting"] | components["schemas"]["Compared"] | components["schemas"]["Graded"];
         /** Graded */
         Graded: {
@@ -557,6 +603,8 @@ export interface components {
             duration_minutes: number;
             /** Question Count */
             question_count: number;
+            /** Channels */
+            channels: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -749,6 +797,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttemptOut"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptErrorOut"];
                 };
             };
             /** @description Not Found */
@@ -1103,6 +1160,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_channels_api_tests__test_id__channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                test_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    channel_info_api_channels__channel__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelInfo"];
                 };
             };
             /** @description Validation Error */

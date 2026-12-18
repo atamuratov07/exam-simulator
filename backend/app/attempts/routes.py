@@ -1,4 +1,5 @@
 from datetime import datetime
+from functools import partial
 from typing import Annotated, Any, Literal, assert_never
 
 from fastapi import APIRouter, Request, Response
@@ -22,6 +23,7 @@ from app.core.db import DB
 from app.core.errors import error_response
 from app.exams.images import media_url
 from app.exams.schemas import MAX_ANSWER, Language, Names, PerItem, Scoring
+from app.telegram import channels
 
 
 class AttemptErrorOut(BaseModel):
@@ -159,6 +161,8 @@ def status(code: service.ErrorCode) -> int:
             return 409
         case "bad_answer":
             return 400
+        case "channels_required":
+            return 403
 
 
 async def attempt_error(_request: Request, exc: Exception) -> JSONResponse:
@@ -288,10 +292,13 @@ async def list_attempts(db: DB, user: CurrentUser) -> AttemptListOut:
     )
 
 
-@router.post("/tests/{test_id}/attempts", responses=ERRORS)
+@router.post(
+    "/tests/{test_id}/attempts", responses=ERRORS | {403: {"model": AttemptErrorOut}}
+)
 async def start_attempt(test_id: int, db: DB, user: CurrentUser) -> AttemptOut:
     now = utcnow()
-    return attempt_out(await service.start(db, user.id, test_id, now), now)
+    gate = partial(channels.missing, db, user.id)
+    return attempt_out(await service.start(db, user.id, test_id, now, gate), now)
 
 
 @router.get("/attempts/{attempt_id}", responses=ERRORS)

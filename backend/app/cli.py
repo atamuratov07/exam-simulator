@@ -21,11 +21,12 @@ from app.events.models import Event
 from app.exams import images
 from app.exams.errors import ContentError
 from app.exams.loader import LoadedTest, load_test
+from app.exams.schemas import CHANNEL
 from app.exams.service import ImportResult, import_test
 from app.grades.service import calibrate
 from app.grades.service import render as render_calibration
 from app.reports.service import build, render
-from app.telegram import bot
+from app.telegram import bot, channels
 
 
 class Args(argparse.Namespace):
@@ -34,6 +35,7 @@ class Args(argparse.Namespace):
     first: date = date.min
     last: date = date.min
     telegram_id: str = ""
+    channel: str = ""
     purge: bool = False
 
 
@@ -62,6 +64,10 @@ def parse(argv: Sequence[str] | None) -> Args:
     commands.add_parser(
         "set-menu-button", help="make the bot's menu button open the app at PUBLIC_URL"
     )
+    channel = commands.add_parser(
+        "channel", help="check that the bot can see who joined a channel"
+    )
+    channel.add_argument("channel", help="the channel's username, like @examples")
     delete_ = commands.add_parser(
         "delete-user",
         help="delete a user, their identities, sessions and open attempts",
@@ -148,6 +154,28 @@ def main(argv: Sequence[str] | None = None) -> int:
             if not telegram("setChatMenuButton", {"menu_button": button}):
                 return 1
             print(f"menu button opens {bot.app_url()}")
+
+        case "channel":
+            if not CHANNEL.fullmatch(args.channel):
+                print("write the channel's username, like @examples", file=sys.stderr)
+                return 1
+            try:
+                found = asyncio.run(channels.bot_in(args.channel))
+            except bot.BotApiError as e:
+                print(
+                    f"{e}\nCheck the username and that the bot is an admin of "
+                    f"{args.channel}.",
+                    file=sys.stderr,
+                )
+                return 1
+            if found.status != "administrator":
+                print(
+                    f"{args.channel} ({found.title}): the bot is {found.status}, "
+                    "not an admin, so the gate can't check members",
+                    file=sys.stderr,
+                )
+                return 1
+            print(f"{args.channel} ({found.title}): the bot is an admin, gates work")
 
         case "delete-user":
             deleted = asyncio.run(delete_user_from_db(args.telegram_id, args.purge))

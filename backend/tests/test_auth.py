@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.events.models import Event
 from tests.conftest import TEST_BOT_TOKEN
 from tests.telegram import signed_init_data
+from tests.test_attempts import open_gate
 
 pytestmark = pytest.mark.anyio
 
@@ -146,9 +147,9 @@ async def test_deleting_a_user_keeps_what_they_submitted_and_purging_keeps_nothi
         user = await find_user(db, "telegram", external_id)
         assert user is not None
         now = utcnow()
-        done = (await attempts.start(db, user.id, test_id, now)).attempt
+        done = (await attempts.start(db, user.id, test_id, now, open_gate)).attempt
         await attempts.submit(db, user.id, done.id, now)
-        await attempts.start(db, user.id, test_id, now)  # left open
+        await attempts.start(db, user.id, test_id, now, open_gate)  # left open
         return user.id
 
     kept, purged = await student("1"), await student("2")

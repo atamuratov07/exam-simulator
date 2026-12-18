@@ -31,6 +31,7 @@ class TestSummary(BaseModel):
     language: Language
     duration_minutes: int
     question_count: int
+    channels: list[str]
 
 
 async def list_tests(db: AsyncSession) -> list[TestSummary]:
@@ -56,6 +57,7 @@ async def list_tests(db: AsyncSession) -> list[TestSummary]:
             language=test.language,
             duration_minutes=test.duration_minutes,
             question_count=questions,
+            channels=test.channels,
         )
         for test, exam, subject, questions in rows
     ]
@@ -127,6 +129,7 @@ async def import_test(
         language=test.language,
         duration_minutes=test.duration_minutes,
         scoring=test.scoring.model_dump(),
+        channels=test.channels,
         imported_at=now,
     )
 

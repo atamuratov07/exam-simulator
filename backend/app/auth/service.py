@@ -108,6 +108,14 @@ async def find_user(
     )
 
 
+async def external_id(db: AsyncSession, user_id: int, provider: Provider) -> str | None:
+    return await db.scalar(
+        select(Identity.external_id).where(
+            Identity.user_id == user_id, Identity.provider == provider
+        )
+    )
+
+
 async def user_for_token(db: AsyncSession, token: str, now: datetime) -> User | None:
     return await db.scalar(
         select(User)

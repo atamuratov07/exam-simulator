@@ -42,11 +42,11 @@ def start_reply(chat_id: int, language: InterfaceLanguage) -> dict[str, Any]:
     }
 
 
-async def call(method: str, params: dict[str, Any]) -> Any:
+async def call(method: str, params: dict[str, Any], timeout: float = 10) -> Any:
     token = get_settings().bot_token.get_secret_value()
     if not token:
         raise RuntimeError("BOT_TOKEN is not set")
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(timeout=timeout) as client:
         response = await client.post(
             f"https://api.telegram.org/bot{token}/{method}", json=params
         )
@@ -54,3 +54,16 @@ async def call(method: str, params: dict[str, Any]) -> Any:
     if not body.get("ok"):
         raise BotApiError(f"{method}: {body.get('description')}")
     return body["result"]
+
+
+async def download(file_id: str, timeout: float = 10) -> bytes:
+    file = await call("getFile", {"file_id": file_id}, timeout)
+    token = get_settings().bot_token.get_secret_value()
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        response = await client.get(
+            f"https://api.telegram.org/file/bot{token}/{file['file_path']}"
+        )
+    # Not raise_for_status: its message holds the URL, and the URL holds the token.
+    if response.status_code != 200:
+        raise BotApiError(f"file download: HTTP {response.status_code}")
+    return response.content

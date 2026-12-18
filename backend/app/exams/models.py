@@ -83,6 +83,7 @@ class Test(Base):
     language: Mapped[Language] = mapped_column(String(8))
     duration_minutes: Mapped[int] = mapped_column(Integer)
     scoring: Mapped[dict[str, object]] = mapped_column(JSONB)
+    channels: Mapped[list[str]] = mapped_column(JSONB, server_default="[]")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
